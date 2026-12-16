@@ -7,6 +7,7 @@
   --line: #dde1e6;
   --line-soft: #eef0f3;
   --line-strong: #c5cbd3;
+  --brand: #04805a; /* the logo's bow tie */
   --accent: #3451b2;
   --accent-dark: #24397f;
   --accent-soft: #edf0fb;
@@ -113,18 +114,6 @@ p {
 
 .brand:hover {
   color: var(--ink);
-}
-
-.brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--accent);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
 }
 
 .nav-link {

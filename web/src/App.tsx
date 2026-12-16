@@ -1,5 +1,6 @@
 import { Link, Route, Routes } from "react-router-dom";
 
+import { LogoMark } from "./components/Logo";
 import { CoursePage } from "./pages/CoursePage";
 import { CoursesPage } from "./pages/CoursesPage";
 import { NewSetPage } from "./pages/NewSetPage";
@@ -11,9 +12,7 @@ export function App() {
       <header className="header">
         <div className="header-inner">
           <Link to="/" className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              A
-            </span>
+            <LogoMark />
             Alfred
           </Link>
           <nav aria-label="Main">
