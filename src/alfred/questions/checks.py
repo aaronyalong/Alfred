@@ -75,7 +75,7 @@ def check_source(source: Source, document: Document) -> list[str]:
     return problems
 
 
-KEY_POINTS = (2, 4)  # how many a question needs: one is a quiz, five is an essay
+KEY_POINTS = (2, 3)  # how many a question needs: one is a quiz, four is too much to recall
 
 
 def check_interview_question(question: InterviewQuestion, document: Document) -> list[str]:

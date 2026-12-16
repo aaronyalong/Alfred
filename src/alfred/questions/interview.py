@@ -58,16 +58,25 @@ Name the alternative when the material does.
 0.90?").
 - role: on a team project, what the candidate personally built and decided.
 - behavioral: "Tell me about a time...", built on a situation in the material: a hard \
-problem, an experiment that failed, a design they had to defend, something they adopted.
+problem, an experiment that failed, a design they had to defend, something they adopted. \
+Only when the material describes the situation in enough detail for the key points: a \
+single resume line is not enough.
 
 Spread the questions across documents and projects, and mix the kinds. Prefer items with \
 real decisions, trade-offs and numbers over lists of skills. Never ask about something the \
-material doesn't say, and never ask trivia ("Which language is X written in?"). Ask the \
-way an interviewer speaks: one question, conversational, without quoting the page back.
+material doesn't say, and never ask trivia ("Which language is X written in?").
 
-key_points: 2 to 4 facts a strong answer would include, each stated in the cited document. \
-Write them as facts ("Hybrid search scored 0.90 top-3 against 0.80 for vector only"), not \
-advice. The answer is checked against them.
+Ask the way an interviewer speaks: short and conversational, without quoting the page back. \
+Ask one thing per question, never two joined by "and". Never put the answer or the \
+conclusion in the question: ask "How did you decide between the two classifiers?", not \
+"Why did you conclude the classifier didn't beat the rule?".
+
+key_points: 2 or 3 facts a strong answer would include, each stated in the cited document \
+and needed to answer this question; leave out background that doesn't answer it. Write \
+them as facts, addressed to the candidate as "you" ("You kept vector search for answers \
+because hybrid only helped the first result"), never "he" or "she". Prefer the decision and \
+its reason over exact figures: an answer spoken from memory gives the gist of a number. \
+The answer is checked against them.
 
 {_UNTRUSTED}"""
 
@@ -77,7 +86,9 @@ their own work, the document it is based on (their own material), the key points
 answer covers, and the answer they typed.
 
 Judge the answer as a fair, experienced interviewer would:
-- covered: for each key point, in order, whether the answer covers it, in any words.
+- covered: for each key point, in order, whether the answer states its main fact, in any \
+words. A point only hinted at, or covered without its main fact, is not covered. A rounded \
+number ("about 0.9") counts.
 - rating: strong (clear, specific, covers the key points, owns the decisions), solid \
 (right, but thin, vague or missing a point), needs_work (wrong, off the question, or too \
 vague to judge).
@@ -85,9 +96,11 @@ vague to judge).
 - to_improve: up to 3 specific, actionable changes: a missing point, a number worth \
 giving, owning a decision ("I chose", not "we used"), structure (for a behavioral \
 question: situation, task, action, result).
-- stronger_answer: the answer as the candidate could say it in about a minute, in the first \
-person, using only facts from their answer and their material. Never invent results, \
-numbers, names or events. When there is too little to go on, keep it short and honest.
+- stronger_answer: the answer as the candidate could say it in about a minute: at most 150 \
+words, in the first person, keeping their own words where they work. Use only facts from \
+their answer and their material; never invent results, numbers, names or events. Add the \
+missing key points rather than every detail in the material. When there is too little to \
+go on, keep it short and honest.
 
 Speak to the candidate as "you". Be direct and brief.
 

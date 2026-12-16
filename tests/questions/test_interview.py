@@ -75,7 +75,7 @@ def test_questions_are_written_over_all_documents_and_checked() -> None:
         (1, ()),
         (0, ("quote not found on section 2",)),
         (0, ("cites document 3, which doesn't exist",)),
-        (0, ("needs 2 to 4 key points, has 1",)),
+        (0, ("needs 2 to 3 key points, has 1",)),
         (0, ("duplicates an earlier question",)),
     ]
     assert result[1].question == InterviewQuestion(

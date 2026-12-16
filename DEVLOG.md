@@ -14,7 +14,7 @@ READMEs), numbered, so it can choose what is worth asking about and spread quest
 across projects. Six kinds: walkthrough, design decision, trade-off, numbers ("how did you
 measure that?"), role on a team project, behavioral built on a real item. Each question
 cites a document, page and exact quote, checked by the same code as quiz questions. Instead
-of an answer key it has 2 to 4 **key points**, facts from the material that a strong answer
+of an answer key it has 2 or 3 **key points**, facts from the material that a strong answer
 covers. Questions that fail a check are stored as rejected with their reasons, as before.
 The material block is marked for prompt caching, so later rounds read it cheaply.
 
@@ -38,9 +38,40 @@ interview; invented names or events aren't caught by this check.
 - A practice set's format decides the kind: `interview` only in About you, quiz formats only
   in courses. Interview rounds have no Attempt: answers are judged one at a time.
 
-**Not measured yet:** neither prompt has been run on a real model at this point; the tests
-use a fake client. The feedback also needs its own eval: answers scored by hand, compared
-with Alfred's ratings and key-point calls, before its judgments can be trusted.
+**First real run** (the user's site and GitHub: 19 documents, about 28K tokens):
+
+| Call | Time | Cost |
+|---|---|---|
+| Write 5 questions | 24 s | $0.29 |
+| Feedback on one answer | 9 s | $0.04 |
+
+So a round with every question answered costs about $0.50; the material is cached for
+rounds written within a few minutes of each other.
+
+All 5 questions passed the checks, spread over 5 sources (4 case studies and the resume),
+in 5 different kinds. They read like a real interviewer's: each targets a stated decision,
+trade-off or number. Problems:
+- One question gave its conclusion away and asked two things ("how did you evaluate, and
+  what made you conclude X didn't beat Y?").
+- The behavioral question was built on a single resume line, so its key points only
+  restated that line, one was beside the question, and they said "he".
+- Every question used the maximum of 4 key points, several of them exact figures: too much
+  for an answer spoken from memory.
+
+Feedback, on a made-up partial answer: the rating (solid) and the missed points were right,
+and the suggestions were specific. But it was lenient (a point covered only in part counted
+as covered, then reappeared under "to improve"), and the stronger version ran about 230
+words, nearer two minutes than one.
+
+**Prompt changes after it:** one thing per question, never the conclusion in it; key points
+cut to 2 or 3 (also in the checks), each needed for the question, addressed as "you",
+favoring decisions and reasons over exact figures; behavioral questions only when the
+material describes the situation; a key point is covered only when its main fact is
+stated; the stronger version at most 150 words, adding the missing points rather than every
+detail. **Not yet re-run:** the API account ran out of credit before the second round.
+
+**Still to come:** the feedback's own eval: answers scored by hand, compared with Alfred's
+ratings and key-point calls, before its judgments can be trusted.
 
 ---
 
