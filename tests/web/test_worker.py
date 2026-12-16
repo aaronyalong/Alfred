@@ -84,7 +84,7 @@ def test_a_file_that_cannot_be_parsed_fails_with_a_message_for_the_user(
     with sessions() as session:
         first = session.get_one(DocumentRecord, unsupported)
         assert first.status is DocumentStatus.FAILED
-        assert first.error == "lecture.pdf is not a PDF, PPTX or DOCX file"
+        assert first.error == "lecture.pdf is not a PDF, PPTX, DOCX or HTML file"
         second = session.get_one(DocumentRecord, blank)
         assert second.error == "No text could be read from this file."
         assert {job.status for job in session.query(Job)} == {JobStatus.FAILED}

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
-import type { Given, SetDetail, SetIn, SpaceDetail, SpaceKind } from "./client";
+import type { Given, ImportIn, SetDetail, SetIn, SpaceDetail, SpaceKind } from "./client";
 
 const POLL_MS = 2000;
 
@@ -17,6 +17,7 @@ const keys = {
 
 export function isWorking(space: SpaceDetail): boolean {
   return (
+    space.imports.some((i) => i.status === "queued" || i.status === "fetching") ||
     space.documents.some((d) => d.status === "queued" || d.status === "parsing") ||
     space.sets.some((s) => s.status === "queued" || s.status === "generating")
   );
@@ -80,6 +81,20 @@ export function useUploadDocument(spaceId: string) {
         }),
       ),
     onSettled: () => client.invalidateQueries({ queryKey: keys.space(spaceId) }),
+  });
+}
+
+export function useCreateImport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ spaceId, ...body }: ImportIn & { spaceId: string }) =>
+      unwrap(
+        await api.POST("/api/spaces/{space_id}/imports", {
+          params: { path: { space_id: spaceId } },
+          body,
+        }),
+      ),
+    onSuccess: (_, { spaceId }) => client.invalidateQueries({ queryKey: keys.space(spaceId) }),
   });
 }
 

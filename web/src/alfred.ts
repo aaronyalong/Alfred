@@ -44,6 +44,31 @@ export function homeSuggestion(courses: SpaceSummary[]): Suggestion {
   };
 }
 
+/** "About you": what Alfred has read about the user, or is reading. */
+export function aboutYouSuggestion(space: SpaceDetail | undefined): Suggestion {
+  const fetching = space?.imports.find((i) => i.status === "queued" || i.status === "fetching");
+  if (fetching) {
+    return { line: `I'm fetching ${fetching.source}. This page updates as I go.` };
+  }
+  const documents = space?.documents ?? [];
+  const reading = documents.filter((d) => d.status === "queued" || d.status === "parsing");
+  if (reading.length > 0) {
+    return { line: `I'm reading ${plural(reading.length, "document")} about you.` };
+  }
+  const ready = documents.filter((d) => d.status === "ready").length;
+  if (ready > 0) {
+    return {
+      line: `I've read ${plural(ready, "document")} about you: what an interviewer would read before meeting you.`,
+    };
+  }
+  if (documents.length > 0) {
+    return { line: "I couldn't read what I found. The notes below say why." };
+  }
+  return {
+    line: "Point me at your website and GitHub, and I'll read them the way an interviewer prepares to meet you.",
+  };
+}
+
 /** The course page: what Alfred is doing with this course, or what to do next. */
 export function courseSuggestion(course: SpaceDetail): Suggestion {
   const reading = course.documents.find((d) => d.status === "queued" || d.status === "parsing");

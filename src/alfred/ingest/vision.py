@@ -119,7 +119,7 @@ class VisionReader:
     ) -> tuple[Page, ...]:
         """Return the pages with Claude's readings added to every page that was flagged."""
         flagged = [p.number for p in pages if any(i not in _NOT_MISSING for i in p.issues)]
-        if not flagged or source_format is SourceFormat.DOCX:
+        if not flagged or source_format not in (SourceFormat.PDF, SourceFormat.PPTX):
             return pages
 
         requests = _build_requests(path, source_format, [pages[n - 1] for n in flagged])

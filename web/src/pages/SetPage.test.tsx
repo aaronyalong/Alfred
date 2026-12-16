@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import type { AttemptOut, SetDetail } from "../api/client";
 import { multipleChoice, trueFalse } from "../test-fixtures";
+import { serve } from "../test-api";
 import { SetPage } from "./SetPage";
 
 const practiceSet: SetDetail = {
@@ -23,25 +24,6 @@ const practiceSet: SetDetail = {
   items: [multipleChoice, trueFalse],
 };
 
-type Handler = (request: Request) => unknown | Promise<unknown>;
-
-/** Answers API calls from a table of "METHOD /path" handlers, and records the requests. */
-function serve(routes: Record<string, Handler>) {
-  const calls: string[] = [];
-  vi.stubGlobal("fetch", async (request: Request) => {
-    const key = `${request.method} ${new URL(request.url).pathname}`;
-    calls.push(key);
-    const handler = routes[key];
-    if (!handler) return new Response(JSON.stringify({ detail: "Not found." }), { status: 404 });
-    const body = await handler(request);
-    return new Response(body === undefined ? null : JSON.stringify(body), {
-      status: body === undefined ? 204 : 200,
-      headers: { "content-type": "application/json" },
-    });
-  });
-  return calls;
-}
-
 function renderSetPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -54,8 +36,6 @@ function renderSetPage() {
     </QueryClientProvider>,
   );
 }
-
-afterEach(() => vi.unstubAllGlobals());
 
 test("a quiz shows feedback after each answer, then the server's grading", async () => {
   const user = userEvent.setup();

@@ -1,5 +1,11 @@
-import type { DocumentOut, SpaceDetail, SpaceSummary } from "./api/client";
-import { courseSuggestion, greeting, homeSuggestion, scoreRemark } from "./alfred";
+import type { DocumentOut, ImportOut, SpaceDetail, SpaceSummary } from "./api/client";
+import {
+  aboutYouSuggestion,
+  courseSuggestion,
+  greeting,
+  homeSuggestion,
+  scoreRemark,
+} from "./alfred";
 
 const summary = (over: Partial<SpaceSummary>): SpaceSummary => ({
   id: "c1",
@@ -57,4 +63,22 @@ test("score remarks", () => {
   expect(scoreRemark(5, 10)).toMatch(/^Solid/);
   expect(scoreRemark(2, 10)).toMatch(/^Let's go over/);
   expect(scoreRemark(0, 0)).toBe("Nothing was graded.");
+});
+
+test("about you: invites an import, follows it, then says what was read", () => {
+  const about = (over: Partial<SpaceDetail>): SpaceDetail =>
+    ({ id: "p1", documents: [], imports: [], ...over }) as SpaceDetail;
+  const fetching = { status: "fetching", source: "https://sam.example" } as ImportOut;
+
+  expect(aboutYouSuggestion(undefined).line).toMatch(/^Point me at your website/);
+  expect(aboutYouSuggestion(about({ imports: [fetching] })).line).toBe(
+    "I'm fetching https://sam.example. This page updates as I go.",
+  );
+  expect(aboutYouSuggestion(about({ documents: [doc("queued"), doc("parsing")] })).line).toBe(
+    "I'm reading 2 documents about you.",
+  );
+  expect(aboutYouSuggestion(about({ documents: [doc("ready"), doc("failed")] })).line).toMatch(
+    /^I've read 1 document about you/,
+  );
+  expect(aboutYouSuggestion(about({ documents: [doc("failed")] })).line).toMatch(/couldn't read/);
 });

@@ -4,6 +4,66 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-15: Importing your own material: a website and a GitHub account
+
+"About you" starts from links, not only uploads: a portfolio site and a GitHub username.
+
+**How it fits:** an import is a job. The worker fetches the sources and turns each page,
+PDF or README into an ordinary document, saved where uploads wait, with an ingest job of its
+own. From there everything is unchanged: parsing, topic map, preview, citations. Importing
+the same address again adds only documents whose address is new.
+
+**Website:** the start page, then the pages and PDFs it links to on the same site (www. or
+not), breadth first, at most 20 documents, one request at a time. robots.txt is honored.
+Copies (the same page at two addresses) are read once.
+
+**GitHub:** the public API lists the account's repositories (forks left out, the 15 most
+recently updated kept) and renders each README to HTML, so READMEs use the same parser as
+web pages. The repository's description, language and topics go at the top. Without a
+token GitHub allows 60 requests an hour: 1 for the list plus 1 per README.
+
+**HTML parser** (BeautifulSoup): a web page is split into sections at its headings, like a
+DOCX file, so a citation reads "Oracle, section 4". Only the page's own content is read:
+`<main>` or `<article>` when there is one, without menus, scripts, forms or hidden elements.
+- Panels in a `<dialog>` *inside* `<main>` are read: the portfolio's experience, education
+  and skills live in click-to-open dialogs. Outside `<main>` a dialog is a search box or a
+  cookie banner, so it is skipped, like headers and footers.
+- Whitespace collapses as in a browser (the HTML source's line breaks were splitting
+  sentences); only `<br>` breaks a line.
+- `<span>`s are kept apart: "0.90" and "held-out top-3 score" were styled as two lines and
+  read as "0.90held-out".
+- Text that is only links ("← All projects", a row of social links) is left out.
+- Shared with DOCX now (`ingest/sections.py`): a heading followed directly by a subheading
+  stays in one section instead of producing a section with only a title.
+
+**Fetching safely:** the server fetches addresses that users type, so it must never reach
+its own network (server-side request forgery: localhost services, the cloud metadata
+address 169.254.169.254). Every request and every redirect is checked: http(s) on default
+ports only, and the host must resolve only to public addresses (IPv4-mapped IPv6 included).
+Bodies are read in chunks and cut off at 20 MB; each request has a 15 s timeout.
+**Known gap:** the host is resolved for the check and again by httpx to connect, so a DNS
+server that changes its answer in between (DNS rebinding) could get through. The fix is at
+the network level (the worker gets no route to private addresses), with the sandboxed worker
+in Phase 5. The app runs on localhost only until then.
+
+**First real run** (the user's portfolio and GitHub, read from the command line):
+
+| Source | Documents | Time |
+|---|---|---|
+| Website | 8: home page, resume PDF, 6 project case studies | 1.8 s |
+| GitHub | 11 READMEs | 5.4 s |
+
+The home page splits into 17 sections, one per role, degree and project. The Oracle case
+study splits into 13, one per "Key decision", which is the granularity design-decision
+questions need. README code blocks keep their line breaks.
+
+**Not yet:** questions for this space still use the course prompt, so the page offers no
+practice sets; interview questions are the next step. Re-importing doesn't refresh pages
+that changed. Sites that render their text with JavaScript only come back empty; a browser
+would be needed for those.
+
+---
+
 ## 2026-12-15: Interview prep: decisions, and courses become study spaces
 
 Alfred is growing from course practice into interview prep (AI engineering and SWE). Four

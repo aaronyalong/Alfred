@@ -54,9 +54,22 @@ class SetFormat(StrEnum):
     TRUE_FALSE = "true_false"
 
 
+class ImportKind(StrEnum):
+    WEBSITE = "website"  # a site's pages and the PDFs it links to
+    GITHUB = "github"  # the READMEs of an account's public repositories
+
+
+class ImportStatus(StrEnum):
+    QUEUED = "queued"
+    FETCHING = "fetching"
+    DONE = "done"  # its documents exist; each is read by its own job
+    FAILED = "failed"
+
+
 class JobKind(StrEnum):
     INGEST_DOCUMENT = "ingest_document"
     GENERATE_SET = "generate_set"
+    IMPORT_SOURCES = "import_sources"
 
 
 class JobStatus(StrEnum):
@@ -120,6 +133,9 @@ class Space(Base):
     sets: Mapped[list["PracticeSet"]] = relationship(
         back_populates="space", cascade="all, delete-orphan", order_by="PracticeSet.created_at"
     )
+    imports: Mapped[list["ImportRecord"]] = relationship(
+        cascade="all, delete-orphan", order_by="ImportRecord.created_at"
+    )
 
 
 class DocumentRecord(Base):
@@ -131,7 +147,8 @@ class DocumentRecord(Base):
     space_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("spaces.id", ondelete="CASCADE"), index=True
     )
-    name: Mapped[str] = mapped_column(String(255))  # the file name, as uploaded
+    name: Mapped[str] = mapped_column(String(255))  # the file name, or an imported page's title
+    url: Mapped[str | None] = mapped_column(String(2048))  # where an imported one came from
     status: Mapped[DocumentStatus] = mapped_column(
         _status(DocumentStatus), default=DocumentStatus.QUEUED
     )
@@ -149,6 +166,28 @@ class DocumentRecord(Base):
     created_at: Mapped[datetime] = mapped_column(default=now)
 
     space: Mapped[Space] = relationship(back_populates="documents")
+
+
+class ImportRecord(Base):
+    """A request to fetch a person's material from the web, and what it found.
+
+    The worker turns each page, PDF or README it finds into a DocumentRecord, which is then
+    read like an upload.
+    """
+
+    __tablename__ = "imports"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[ImportKind] = mapped_column(_status(ImportKind))
+    source: Mapped[str] = mapped_column(String(2048))  # a web address or a GitHub username
+    status: Mapped[ImportStatus] = mapped_column(_status(ImportStatus), default=ImportStatus.QUEUED)
+    error: Mapped[str | None] = mapped_column(Text)
+    documents: Mapped[int | None]  # how many documents it created
+    skipped: Mapped[list[str] | None]  # what was left out, and why
+    created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 set_documents = Table(
@@ -244,7 +283,7 @@ class Job(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     kind: Mapped[JobKind] = mapped_column(_status(JobKind))
-    target_id: Mapped[uuid.UUID]  # the document or practice set to work on
+    target_id: Mapped[uuid.UUID]  # the document, practice set or import to work on
     status: Mapped[JobStatus] = mapped_column(
         _status(JobStatus), default=JobStatus.QUEUED, index=True
     )

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from alfred.ingest import docling_parser, docx_parser, pdf_parser, pptx_parser
+from alfred.ingest import docling_parser, docx_parser, html_parser, pdf_parser, pptx_parser
 from alfred.ingest.detect import detect_format
 from alfred.ingest.errors import FileTooLargeError
 from alfred.ingest.models import Document, Page, SourceFormat, Unit
@@ -45,12 +45,14 @@ _BASELINE_PARSERS = {
     SourceFormat.PDF: _Parser(pdf_parser.PARSER_NAME, pdf_parser.parse_pdf),
     SourceFormat.PPTX: _Parser(pptx_parser.PARSER_NAME, pptx_parser.parse_pptx),
     SourceFormat.DOCX: _Parser(docx_parser.PARSER_NAME, docx_parser.parse_docx),
+    SourceFormat.HTML: _Parser(html_parser.PARSER_NAME, html_parser.parse_html),
 }
 
 _UNITS = {
     SourceFormat.PDF: Unit.PAGE,
     SourceFormat.PPTX: Unit.SLIDE,
     SourceFormat.DOCX: Unit.SECTION,
+    SourceFormat.HTML: Unit.SECTION,
 }
 
 
@@ -74,10 +76,11 @@ def ingest(
         _check_unpacked_size(path, limits.max_unpacked_bytes)
 
     unit = _UNITS[source_format]
-    if engine in (Engine.BASELINE, Engine.VISION):
+    # A web page's text is already exact: the heavier engines have nothing to add.
+    if engine in (Engine.BASELINE, Engine.VISION) or source_format is SourceFormat.HTML:
         parser = _BASELINE_PARSERS[source_format]
         name, pages = parser.name, parser.parse(path, limits.max_pages)
-        if engine is Engine.VISION:
+        if engine is Engine.VISION and source_format is not SourceFormat.HTML:
             vision = vision or VisionReader()
             name += f"+{vision.name}"
             pages = vision.read_flagged(path, source_format, unit, pages)

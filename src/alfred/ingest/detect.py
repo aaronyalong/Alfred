@@ -12,6 +12,8 @@ from alfred.ingest.models import SourceFormat
 _PDF_MAGIC = b"%PDF-"
 _ZIP_MAGIC = b"PK\x03\x04"  # PPTX and DOCX are zip archives of XML files
 _OLE_MAGIC = b"\xd0\xcf\x11\xe0"  # legacy binary .ppt / .doc
+_HTML_STARTS = (b"<!doctype html", b"<html")
+_BOM = b"\xef\xbb\xbf"
 
 
 def detect_format(path: Path) -> SourceFormat:
@@ -23,11 +25,13 @@ def detect_format(path: Path) -> SourceFormat:
         return SourceFormat.PDF
     if head.startswith(_ZIP_MAGIC):
         return _detect_office_format(path)
+    if head.removeprefix(_BOM).lstrip().lower().startswith(_HTML_STARTS):
+        return SourceFormat.HTML
     if head.startswith(_OLE_MAGIC):
         raise UnsupportedFormatError(
             f"{path.name} is a legacy .ppt/.doc file; save it as .pptx/.docx and upload again"
         )
-    raise UnsupportedFormatError(f"{path.name} is not a PDF, PPTX or DOCX file")
+    raise UnsupportedFormatError(f"{path.name} is not a PDF, PPTX, DOCX or HTML file")
 
 
 def _detect_office_format(path: Path) -> SourceFormat:

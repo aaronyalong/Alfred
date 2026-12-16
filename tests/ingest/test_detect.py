@@ -51,3 +51,13 @@ def test_rejects_unknown_content(tmp_path: Path) -> None:
 
     with pytest.raises(UnsupportedFormatError):
         detect_format(text_file)
+
+
+@pytest.mark.parametrize(
+    "start", [b"<!DOCTYPE html>\n<html>", b"\xef\xbb\xbf  <!doctype HTML>", b"\n<html lang=en>"]
+)
+def test_detects_html_pages(tmp_path: Path, start: bytes) -> None:
+    page = tmp_path / "page"
+    page.write_bytes(start + b"<body><p>Hi</p></body></html>")
+
+    assert detect_format(page) is SourceFormat.HTML

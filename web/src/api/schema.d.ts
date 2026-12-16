@@ -100,6 +100,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/spaces/{space_id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Import
+         * @description Queues fetching a website or a GitHub account. What it finds becomes documents, read
+         *     like uploads. Poll the space to follow its status.
+         */
+        post: operations["create_import_api_spaces__space_id__imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/spaces/{space_id}/sets": {
         parameters: {
             query?: never;
@@ -243,6 +264,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Url */
+            url: string | null;
             status: components["schemas"]["DocumentStatus"];
             /** Error */
             error: string | null;
@@ -291,6 +314,45 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ImportIn */
+        ImportIn: {
+            kind: components["schemas"]["ImportKind"];
+            /** Source */
+            source: string;
+        };
+        /**
+         * ImportKind
+         * @enum {string}
+         */
+        ImportKind: "website" | "github";
+        /** ImportOut */
+        ImportOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["ImportKind"];
+            /** Source */
+            source: string;
+            status: components["schemas"]["ImportStatus"];
+            /** Error */
+            error: string | null;
+            /** Documents */
+            documents: number | null;
+            /** Skipped */
+            skipped: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ImportStatus
+         * @enum {string}
+         */
+        ImportStatus: "queued" | "fetching" | "done" | "failed";
         /** MultipleChoiceOut */
         MultipleChoiceOut: {
             /**
@@ -420,7 +482,7 @@ export interface components {
          * SourceFormat
          * @enum {string}
          */
-        SourceFormat: "pdf" | "pptx" | "docx";
+        SourceFormat: "pdf" | "pptx" | "docx" | "html";
         /** SourceOut */
         SourceOut: {
             /**
@@ -450,6 +512,8 @@ export interface components {
             documents: components["schemas"]["DocumentOut"][];
             /** Sets */
             sets: components["schemas"]["SetSummary"][];
+            /** Imports */
+            imports: components["schemas"]["ImportOut"][];
         };
         /** SpaceIn */
         SpaceIn: {
@@ -736,6 +800,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentPages"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_import_api_spaces__space_id__imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
                 };
             };
             /** @description Validation Error */

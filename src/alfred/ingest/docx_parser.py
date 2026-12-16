@@ -1,14 +1,10 @@
 """Baseline DOCX parser: paragraphs, lists and tables in document order, via python-docx.
 
 A DOCX file has no fixed pages: where page breaks fall depends on the viewer. So the
-document is split into sections instead. A new section starts at every heading, and also
-whenever a section would grow past about one printed page. Many real documents use no
-heading styles at all (headings are just bold or plain text), so without the size cap the
-whole file would become one section, and every citation would read "section 1".
+document is split into sections instead (see sections.py).
 """
 
 import re
-from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
@@ -20,28 +16,12 @@ from docx.text.paragraph import Paragraph
 from alfred.ingest.errors import IngestError, TooManyPagesError
 from alfred.ingest.issues import MATH_NS, equation_issue, visual_issue
 from alfred.ingest.models import Block, BlockKind, Page
+from alfred.ingest.sections import Piece, split_into_sections
 from alfred.ingest.text import clean_text
 
 PARSER_NAME = f"python-docx-{version('python-docx')}"
 
-# About one printed page. Sections are only ever split between paragraphs, so a single
-# longer paragraph or table stays whole (quotes used in citations must not be cut).
-MAX_SECTION_CHARS = 3000
-
 _TRAILING_NUMBER = re.compile(r"(\d+)$")
-
-
-@dataclass(frozen=True)
-class _Piece:
-    """One paragraph or table, with what it contains that can't be extracted."""
-
-    block: Block | None
-    visuals: int = 0
-    equations: int = 0
-
-    @property
-    def size(self) -> int:
-        return len(self.block.text) if self.block else 0
 
 
 def parse_docx(path: Path, max_pages: int) -> tuple[Page, ...]:
@@ -51,7 +31,7 @@ def parse_docx(path: Path, max_pages: int) -> tuple[Page, ...]:
         raise IngestError(f"Could not open {path.name}: {e}") from e
 
     pieces = [_to_piece(item) for item in document.iter_inner_content()]
-    sections = _split_into_sections(pieces)
+    sections = split_into_sections(pieces)
     if len(sections) > max_pages:
         raise TooManyPagesError(
             f"{path.name} splits into {len(sections)} sections; the limit is {max_pages}"
@@ -59,37 +39,7 @@ def parse_docx(path: Path, max_pages: int) -> tuple[Page, ...]:
     return tuple(_to_page(n, section) for n, section in enumerate(sections, start=1))
 
 
-def _split_into_sections(pieces: list[_Piece]) -> list[list[_Piece]]:
-    sections: list[list[_Piece]] = []
-    current: list[_Piece] = []
-    for piece in pieces:
-        is_heading = piece.block is not None and piece.block.kind is BlockKind.TITLE
-        too_long = sum(p.size for p in current) + piece.size > MAX_SECTION_CHARS
-        if current and is_heading:
-            sections.append(current)
-            current = []
-        elif current and too_long:
-            # "Keep with next": a heading-like last line moves along with its content.
-            carried = (
-                [current.pop()] if len(current) > 1 and _looks_like_heading(current[-1]) else []
-            )
-            sections.append(current)
-            current = carried
-        current.append(piece)
-    if current:
-        sections.append(current)
-    return sections
-
-
-def _looks_like_heading(piece: _Piece) -> bool:
-    """A short, unstyled line such as "Part III: Application Problems (30%)"."""
-    if piece.block is None or piece.block.kind is not BlockKind.TEXT:
-        return False
-    text = piece.block.text
-    return len(text) < 80 and not text.lstrip().startswith("- ") and not text.endswith(".")
-
-
-def _to_page(number: int, section: list[_Piece]) -> Page:
+def _to_page(number: int, section: list[Piece]) -> Page:
     issues: list[str] = []
     if visuals := sum(p.visuals for p in section):
         issues.append(visual_issue(visuals))
@@ -99,12 +49,12 @@ def _to_page(number: int, section: list[_Piece]) -> Page:
     return Page(number=number, blocks=blocks, issues=tuple(issues))
 
 
-def _to_piece(item: Paragraph | Table) -> _Piece:
+def _to_piece(item: Paragraph | Table) -> Piece:
     element = item._element  # the underlying XML, for what python-docx has no API for
     visuals = sum(1 for _ in element.iter(qn("w:drawing"), qn("w:pict")))
     equations = len(element.findall(f".//{{{MATH_NS}}}oMath"))
     block = _table_block(item) if isinstance(item, Table) else _paragraph_block(item)
-    return _Piece(block=block, visuals=visuals, equations=equations)
+    return Piece(block=block, visuals=visuals, equations=equations)
 
 
 def _paragraph_block(paragraph: Paragraph) -> Block | None:

@@ -106,7 +106,7 @@ def test_uploads_that_are_not_course_files_are_refused(
 
     wrong_type = upload(client, course_id, text, name="notes.pdf")
     assert wrong_type.status_code == 415
-    assert wrong_type.json()["detail"] == "notes.pdf is not a PDF, PPTX or DOCX file"
+    assert wrong_type.json()["detail"] == "notes.pdf is not a PDF, PPTX, DOCX or HTML file"
     assert upload(client, course_id, empty).status_code == 422
 
     monkeypatch.setattr(api, "MAX_UPLOAD_BYTES", 4)

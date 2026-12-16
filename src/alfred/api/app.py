@@ -27,6 +27,8 @@ from alfred.api.schemas import (
     DocumentOut,
     DocumentPages,
     FlagIn,
+    ImportIn,
+    ImportOut,
     MultipleChoiceOut,
     PageOut,
     QuestionOut,
@@ -46,6 +48,7 @@ from alfred.db.models import (
     Attempt,
     DocumentRecord,
     DocumentStatus,
+    ImportRecord,
     JobKind,
     PracticeSet,
     QuestionRecord,
@@ -185,6 +188,7 @@ def get_space(space_id: uuid.UUID, db: Db) -> SpaceDetail:
         name=space.name,
         documents=[_document_out(d) for d in space.documents],
         sets=[SetSummary(**_set_summary(s, counts.get(s.id, 0))) for s in space.sets],
+        imports=[_import_out(i) for i in space.imports],
     )
 
 
@@ -254,6 +258,22 @@ def get_document_pages(document_id: uuid.UUID, db: Db) -> DocumentPages:
             PageOut(number=p.number, text=p.text, issues=list(p.issues)) for p in document.pages
         ],
     )
+
+
+# --- Imports ---------------------------------------------------------------------------------
+
+
+@router.post("/spaces/{space_id}/imports", status_code=status.HTTP_202_ACCEPTED)
+def create_import(space_id: uuid.UUID, body: ImportIn, db: Db) -> ImportOut:
+    """Queues fetching a website or a GitHub account. What it finds becomes documents, read
+    like uploads. Poll the space to follow its status."""
+    space = _get(db, Space, space_id)
+    record = ImportRecord(space_id=space.id, kind=body.kind, source=body.source)
+    db.add(record)
+    db.flush()
+    jobs.enqueue(db, JobKind.IMPORT_SOURCES, record.id)
+    db.commit()
+    return _import_out(record)
 
 
 # --- Practice sets ---------------------------------------------------------------------------
@@ -360,11 +380,25 @@ def _get[T](db: Session, model: type[T], record_id: uuid.UUID) -> T:
     return record
 
 
+def _import_out(record: ImportRecord) -> ImportOut:
+    return ImportOut(
+        id=record.id,
+        kind=record.kind,
+        source=record.source,
+        status=record.status,
+        error=record.error,
+        documents=record.documents,
+        skipped=record.skipped or [],
+        created_at=record.created_at,
+    )
+
+
 def _document_out(record: DocumentRecord) -> DocumentOut:
     return DocumentOut.model_validate(
         {
             "id": record.id,
             "name": record.name,
+            "url": record.url,
             "status": record.status,
             "error": record.error,
             "format": record.format,

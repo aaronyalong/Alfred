@@ -14,10 +14,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from sqlalchemy import select
+
 from alfred import jobs, uploads
 from alfred.db.models import (
     DocumentRecord,
     DocumentStatus,
+    ImportKind,
+    ImportRecord,
+    ImportStatus,
     JobKind,
     PracticeSet,
     QuestionRecord,
@@ -25,6 +30,7 @@ from alfred.db.models import (
     SetStatus,
 )
 from alfred.db.session import Sessions
+from alfred.imports import Fetcher, FetchError, read_github, read_website
 from alfred.ingest import Document, Engine, IngestError, ingest
 from alfred.ingest.vision import VisionReader
 from alfred.llm import Usage, default_cache
@@ -57,6 +63,7 @@ class Worker:
     engine: Engine = Engine.VISION
     make_vision: Callable[[], VisionReader] = _vision_reader
     make_generator: Callable[[], Generator] = Generator
+    make_fetcher: Callable[[], Fetcher] = Fetcher
 
     def run_forever(self, *, poll_seconds: float = 2.0) -> None:
         # On `docker stop`, exit like on Ctrl-C, so the job in progress is put back.
@@ -77,6 +84,7 @@ class Worker:
         run, fail = {
             JobKind.INGEST_DOCUMENT: (self._ingest_document, self._fail_document),
             JobKind.GENERATE_SET: (self._generate_set, self._fail_set),
+            JobKind.IMPORT_SOURCES: (self._import_sources, self._fail_import),
         }[kind]
         error = None
         try:
@@ -140,6 +148,56 @@ class Worker:
             if record := session.get(DocumentRecord, document_id):
                 record.status, record.error = DocumentStatus.FAILED, error
         uploads.discard(self.upload_dir, document_id)
+
+    # --- Importing from the web -------------------------------------------------------------
+
+    def _import_sources(self, import_id: uuid.UUID) -> None:
+        with self.sessions.begin() as session:
+            record = session.get(ImportRecord, import_id)
+            if record is None:  # its space was deleted while it waited
+                return
+            record.status = ImportStatus.FETCHING
+            kind, source = record.kind, record.source
+
+        read = read_website if kind is ImportKind.WEBSITE else read_github
+        try:
+            collected = read(source, self.make_fetcher())
+        except FetchError as e:
+            raise JobFailed(str(e)) from e
+        if not collected.sources:
+            raise JobFailed(f"Nothing to read was found at {source}.")
+
+        with self.sessions.begin() as session:
+            record = session.get(ImportRecord, import_id)
+            if record is None:
+                return
+            known = set(
+                session.scalars(
+                    select(DocumentRecord.url).where(DocumentRecord.space_id == record.space_id)
+                )
+            )
+            new = [s for s in collected.sources if s.url not in known]
+            skipped = list(collected.skipped)
+            if repeats := len(collected.sources) - len(new):
+                skipped.append(f"{repeats} already imported")
+            # Each becomes a document waiting to be read, exactly like an upload.
+            for item in new:
+                document = DocumentRecord(
+                    space_id=record.space_id, name=uploads.safe_name(item.name), url=item.url
+                )
+                session.add(document)
+                session.flush()  # assigns the id that names its folder
+                path = uploads.upload_path(self.upload_dir, document.id, document.name)
+                path.parent.mkdir(parents=True)
+                path.write_bytes(item.content)
+                jobs.enqueue(session, JobKind.INGEST_DOCUMENT, document.id)
+            record.documents, record.skipped = len(new), skipped
+            record.status = ImportStatus.DONE
+
+    def _fail_import(self, import_id: uuid.UUID, error: str) -> None:
+        with self.sessions.begin() as session:
+            if record := session.get(ImportRecord, import_id):
+                record.status, record.error = ImportStatus.FAILED, error
 
     # --- Writing a practice set -------------------------------------------------------------
 

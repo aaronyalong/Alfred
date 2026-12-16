@@ -9,9 +9,9 @@ from docx.oxml import parse_xml
 from PIL import Image
 
 from alfred.ingest import BlockKind, IngestError, Limits, SourceFormat, Unit, ingest
-from alfred.ingest.docx_parser import MAX_SECTION_CHARS
 from alfred.ingest.errors import TooManyPagesError
 from alfred.ingest.issues import equation_issue, visual_issue
+from alfred.ingest.sections import MAX_SECTION_CHARS
 
 
 def save(document: DocxDocument, tmp_path: Path) -> Path:
@@ -134,6 +134,7 @@ def test_rejects_documents_with_too_many_sections(tmp_path: Path) -> None:
     document = new_docx()
     for title in ("One", "Two", "Three"):
         document.add_heading(title, level=1)
+        document.add_paragraph(f"What part {title.lower()} says.")
 
     with pytest.raises(TooManyPagesError):
         ingest(save(document, tmp_path), Limits(max_pages=2))

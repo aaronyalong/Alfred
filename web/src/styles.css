@@ -132,16 +132,25 @@ p {
   color: var(--ink);
 }
 
+.nav {
+  display: flex;
+  gap: 6px;
+}
+
 .nav-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 8px 14px;
   border-radius: 10px;
-  background: var(--surface-2);
-  color: var(--ink);
+  color: var(--muted);
   font-weight: 600;
   text-decoration: none;
+}
+
+.nav-link[aria-current="page"] {
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .nav-link:hover {
@@ -423,6 +432,26 @@ a.list-row:hover {
 .doc-badge.docx {
   background: rgba(120, 170, 255, 0.14);
   color: #9cc2ff;
+}
+
+.doc-badge.html {
+  background: var(--brand-wash);
+  color: var(--brand);
+}
+
+.import-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+details summary {
+  cursor: pointer;
+}
+
+details ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
 }
 
 .empty {
@@ -1147,6 +1176,10 @@ a.list-row:hover {
 @media (max-width: 640px) {
   h1 {
     font-size: 32px;
+  }
+
+  .import-fields {
+    grid-template-columns: 1fr;
   }
 
   .stem {

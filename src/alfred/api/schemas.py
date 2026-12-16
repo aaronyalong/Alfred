@@ -4,9 +4,26 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    StringConstraints,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
 
-from alfred.db.models import DocumentStatus, SetFormat, SetStatus, SpaceKind
+from alfred.db.models import (
+    DocumentStatus,
+    ImportKind,
+    ImportStatus,
+    SetFormat,
+    SetStatus,
+    SpaceKind,
+)
+from alfred.imports import github_user, website_url
 from alfred.ingest import SourceFormat, Unit
 from alfred.questions import Bloom
 
@@ -36,6 +53,7 @@ class SpaceSummary(BaseModel):
 class DocumentOut(BaseModel):
     id: uuid.UUID
     name: str
+    url: str | None  # where an imported document came from
     status: DocumentStatus
     error: str | None
     # Known once the document is ready.
@@ -79,12 +97,40 @@ class SetSummary(BaseModel):
     created_at: datetime
 
 
+class ImportIn(_In):
+    kind: ImportKind
+    # As typed: "example.com", "@octocat" and profile links are accepted, and made exact.
+    source: str = Field(min_length=1, max_length=2048)
+
+    @model_validator(mode="after")
+    def _exact_source(self) -> "ImportIn":
+        normalize = website_url if self.kind is ImportKind.WEBSITE else github_user
+        try:
+            self.source = normalize(self.source)
+        except ValueError as e:
+            # A custom error, so the message reaches the user without a "Value error" prefix.
+            raise PydanticCustomError("source", "{reason}", {"reason": str(e)}) from e
+        return self
+
+
+class ImportOut(BaseModel):
+    id: uuid.UUID
+    kind: ImportKind
+    source: str
+    status: ImportStatus
+    error: str | None
+    documents: int | None  # how many it found, once done
+    skipped: list[str]  # what was left out, and why
+    created_at: datetime
+
+
 class SpaceDetail(BaseModel):
     id: uuid.UUID
     kind: SpaceKind
     name: str
     documents: list[DocumentOut]
     sets: list[SetSummary]
+    imports: list[ImportOut]
 
 
 class SetIn(_In):

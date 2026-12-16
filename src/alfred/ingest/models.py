@@ -14,6 +14,7 @@ class SourceFormat(StrEnum):
     PDF = "pdf"
     PPTX = "pptx"
     DOCX = "docx"
+    HTML = "html"  # a web page, saved or fetched
 
 
 class Unit(StrEnum):
@@ -21,7 +22,7 @@ class Unit(StrEnum):
 
     PAGE = "page"  # PDF page
     SLIDE = "slide"  # PPTX slide
-    SECTION = "section"  # DOCX has no fixed pages, so it is split at headings
+    SECTION = "section"  # DOCX and HTML have no fixed pages, so they are split at headings
 
 
 class BlockKind(StrEnum):
