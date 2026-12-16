@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import type { DocumentOut, SetSummary } from "../api/client";
 import { useCourse, useDeleteCourse, useDocumentPages, useUploadDocument } from "../api/hooks";
+import { courseSuggestion } from "../alfred";
+import { AlfredSays } from "../components/Alfred";
 import { UploadIcon } from "../components/icons";
 import { ErrorNote, Loading, Pill } from "../components/Status";
 import { FORMAT_LABELS, percent, plural } from "../quiz";
@@ -16,6 +18,7 @@ export function CoursePage() {
   const { name, documents, sets } = course.data;
   const anyReady = documents.some((d) => d.status === "ready");
   const preview = documents.find((d) => d.id === previewId && d.status === "ready");
+  const suggestion = courseSuggestion(course.data);
 
   return (
     <div className="stack">
@@ -28,6 +31,17 @@ export function CoursePage() {
           {plural(documents.length, "document")} · {plural(sets.length, "practice set")}
         </p>
       </div>
+
+      <AlfredSays tone="lit">
+        <div className="row">
+          <p className="alfred-line">{suggestion.line}</p>
+          {suggestion.action && (
+            <Link to={suggestion.action.to} className="button button-primary">
+              {suggestion.action.label}
+            </Link>
+          )}
+        </div>
+      </AlfredSays>
 
       <UploadZone courseId={courseId} />
 
@@ -112,10 +126,12 @@ function UploadZone({ courseId }: { courseId: string }) {
       onDragLeave={() => setOver(false)}
       onDrop={drop}
     >
-      <UploadIcon />
-      <div className="dropzone-title">Drag lecture files here</div>
+      <span className="dropzone-icon">
+        <UploadIcon />
+      </span>
+      <div className="dropzone-title">Drop course files here</div>
       <div className="muted small">
-        PDF, PPTX or DOCX · up to 50 MB each · originals are deleted after processing
+        Slides, PDFs or Word files · up to 50 MB each · originals are deleted after reading
       </div>
       <input
         ref={input}
@@ -158,9 +174,10 @@ function DocumentRow({
 }) {
   return (
     <div className="list-row">
+      <DocumentBadge document={document} />
       <div className="list-main">
         <span className="list-title">{document.name}</span>
-        <span className="small muted">{describeDocument(document)}</span>
+        <span className="small muted mono">{describeDocument(document)}</span>
         {document.error && <span className="small error">{document.error}</span>}
       </div>
       <div className="list-side">
@@ -183,7 +200,6 @@ function DocumentRow({
 function describeDocument(document: DocumentOut): string {
   if (document.status !== "ready") return "";
   const parts = [
-    document.format?.toUpperCase(),
     plural(document.pages ?? 0, document.unit ?? "page"),
     plural(document.topics ?? 0, "topic"),
   ];
@@ -193,6 +209,16 @@ function describeDocument(document: DocumentOut): string {
   return parts.join(" · ");
 }
 
+/** The file type, from the parsed format, or from the name while it is still being read. */
+function DocumentBadge({ document }: { document: DocumentOut }) {
+  const kind = (document.format ?? document.name.split(".").pop() ?? "").toLowerCase();
+  return (
+    <span className={`doc-badge ${kind}`} aria-hidden="true">
+      {kind.toUpperCase().slice(0, 4) || "FILE"}
+    </span>
+  );
+}
+
 function DocumentPill({ document }: { document: DocumentOut }) {
   switch (document.status) {
     case "ready":
@@ -200,7 +226,7 @@ function DocumentPill({ document }: { document: DocumentOut }) {
     case "failed":
       return <Pill tone="bad">Failed</Pill>;
     case "parsing":
-      return <Pill tone="wait">Parsing…</Pill>;
+      return <Pill tone="wait">Reading…</Pill>;
     case "queued":
       return <Pill tone="wait">Queued</Pill>;
   }
@@ -275,7 +301,7 @@ function SetRow({ set }: { set: SetSummary }) {
     <Link to={`/sets/${set.id}`} className="list-row">
       <div className="list-main">
         <span className="list-title">{set.name}</span>
-        <span className="small muted">
+        <span className="small muted mono">
           {plural(size, "question")} · {FORMAT_LABELS[set.format]} · {date}
         </span>
         {set.error && <span className="small error">{set.error}</span>}

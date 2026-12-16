@@ -1,5 +1,5 @@
 // The Alfred mark: an A cut from tuxedo lapels, with a bow tie as the crossbar.
-// The lapels take the current text color; the bow tie is always the brand emerald.
+// The lapels take the current text color; the bow tie is the brand emerald (--brand).
 
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (

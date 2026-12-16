@@ -12,8 +12,8 @@ export function App() {
       <header className="header">
         <div className="header-inner">
           <Link to="/" className="brand">
-            <LogoMark />
-            Alfred
+            <LogoMark size={32} />
+            alfred
           </Link>
           <nav aria-label="Main">
             <Link to="/" className="nav-link">

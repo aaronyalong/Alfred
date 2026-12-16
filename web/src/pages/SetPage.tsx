@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 
 import type { AttemptOut, Given, Question, SetDetail } from "../api/client";
 import { isPending, useFlagQuestion, usePracticeSet, useSubmitAttempt } from "../api/hooks";
+import { scoreRemark } from "../alfred";
+import { AlfredCore, AlfredSays } from "../components/Alfred";
 import { CheckIcon, CrossIcon, FlagIcon, PendingIcon, SpinnerIcon } from "../components/icons";
 import { ErrorNote, Loading } from "../components/Status";
 import {
@@ -40,9 +42,12 @@ function Generating({ set }: { set: SetDetail }) {
 
   return (
     <div className="card progress-card">
+      <div style={{ alignSelf: "center" }}>
+        <AlfredCore size={150} />
+      </div>
       <div>
-        <h1 style={{ fontSize: 22 }}>Building your practice set</h1>
-        <p className="subtitle">Runs in the background, so you can leave this page.</p>
+        <h1>Building your practice set</h1>
+        <p className="subtitle">I'm writing it in the background, so you can leave this page.</p>
       </div>
       <ol className="steps">
         {steps.map((label, i) => (
@@ -60,7 +65,7 @@ function Generating({ set }: { set: SetDetail }) {
 function Failed({ set }: { set: SetDetail }) {
   return (
     <div className="card progress-card">
-      <h1 style={{ fontSize: 22 }}>This practice set couldn't be built</h1>
+      <h1>This practice set couldn't be built</h1>
       <p className="notice" role="alert">
         {set.error ?? "No questions were written."}
       </p>
@@ -98,27 +103,27 @@ function Quiz({ set }: { set: SetDetail }) {
 
   return (
     <div className="reading stack-tight">
-      <div className="stack-tight" style={{ gap: 8 }}>
-        <div className="row small muted">
+      <div className="quiz-top">
+        <div className="row small muted mono">
           <span>
             Question {index + 1} of {total}
           </span>
           <span>
-            {set.course_name} · {set.name} · practice mode
+            {set.course_name} / {set.name}
           </span>
         </div>
+        {/* One segment per question: green right, orange wrong, white the current one. */}
         <div
-          className="progress-track"
+          className="segments"
           role="progressbar"
           aria-label="Progress"
           aria-valuenow={progressPercent(index, answered, total)}
           aria-valuemin={0}
           aria-valuemax={100}
         >
-          <div
-            className="progress-fill"
-            style={{ width: `${progressPercent(index, answered, total)}%` }}
-          />
+          {set.items.map((item, i) => (
+            <span key={item.id} className={segmentClass(item, answers[item.id], i === index)} />
+          ))}
         </div>
       </div>
 
@@ -153,10 +158,12 @@ function Quiz({ set }: { set: SetDetail }) {
 
         {answered && (
           <div className="feedback">
-            <Verdict question={question} given={given} />
-            <p>{question.explanation}</p>
+            <AlfredSays>
+              <Verdict question={question} given={given} />
+              <p className="alfred-line">{question.explanation}</p>
+            </AlfredSays>
             <div className="source">
-              <span className="eyebrow">Source · {describeSource(question.source)}</span>
+              <span className="eyebrow">Where I found it · {describeSource(question.source)}</span>
               <blockquote>“{question.source.quote}”</blockquote>
             </div>
             <div className="row">
@@ -176,6 +183,11 @@ function Quiz({ set }: { set: SetDetail }) {
       </div>
     </div>
   );
+}
+
+function segmentClass(question: Question, given: Given | undefined, current: boolean): string {
+  if (given === undefined) return current ? "segment current" : "segment";
+  return isCorrect(question, given) ? "segment right" : "segment wrong";
 }
 
 function Verdict({ question, given }: { question: Question; given: Given }) {
@@ -226,22 +238,27 @@ function Results({
 
   return (
     <div className="reading stack">
-      <div className="card card-pad row">
-        <div>
-          <span className="eyebrow">Your score</span>
-          <div className="score">
-            {attempt.correct} / {attempt.total}{" "}
-            <span className="score-percent">{percent(attempt.correct, attempt.total)}</span>
+      <div className="card card-pad stack score-card">
+        <div className="row">
+          <div>
+            <span className="eyebrow">your score</span>
+            <div className="score">
+              {attempt.correct} / {attempt.total}{" "}
+              <span className="score-percent">{percent(attempt.correct, attempt.total)}</span>
+            </div>
+          </div>
+          <div className="list-side">
+            <button type="button" className="button" onClick={onRetake}>
+              Take it again
+            </button>
+            <Link to={`/courses/${set.course_id}/new`} className="button button-primary">
+              New practice set
+            </Link>
           </div>
         </div>
-        <div className="list-side">
-          <button type="button" className="button" onClick={onRetake}>
-            Take it again
-          </button>
-          <Link to={`/courses/${set.course_id}/new`} className="button button-primary">
-            New practice set
-          </Link>
-        </div>
+        <AlfredSays>
+          <p className="alfred-line">{scoreRemark(attempt.correct, attempt.total)}</p>
+        </AlfredSays>
       </div>
 
       <div className="card list">

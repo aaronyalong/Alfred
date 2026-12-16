@@ -83,7 +83,7 @@ test("a quiz shows feedback after each answer, then the server's grading", async
   await user.click(screen.getByRole("button", { name: /WordPiece/ }));
   expect(screen.getByRole("status")).toHaveTextContent("Not quite. The answer is B.");
   expect(screen.getByText(/Because the slide says so/)).toBeInTheDocument();
-  expect(screen.getByText("Source · Lecture 01.pdf, page 7")).toBeInTheDocument();
+  expect(screen.getByText("Where I found it · Lecture 01.pdf, page 7")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Byte-Pair Encoding/ })).toBeDisabled();
 
   // Question 2: true/false.

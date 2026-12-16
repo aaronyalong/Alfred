@@ -3,53 +3,72 @@ import { Link, useNavigate } from "react-router-dom";
 
 import type { CourseSummary } from "../api/client";
 import { useCourses, useCreateCourse } from "../api/hooks";
+import { greeting, homeSuggestion } from "../alfred";
+import { AlfredCore } from "../components/Alfred";
 import { ErrorNote, Loading } from "../components/Status";
 import { plural } from "../quiz";
 
+/** Home: Alfred in the middle, saying what to do next, then the courses. */
 export function CoursesPage() {
   const courses = useCourses();
   const [adding, setAdding] = useState(false);
+  const suggestion = courses.data ? homeSuggestion(courses.data) : null;
 
   return (
-    <div className="stack">
-      <div className="row row-end">
-        <div>
-          <h1>Your courses</h1>
-          <p className="subtitle">
-            Upload course files, generate practice, track what you get wrong.
-          </p>
+    <div className="stack" style={{ gap: 40 }}>
+      <section className="hero">
+        <div className="status-line">
+          <span className="status-dot" aria-hidden="true" />
+          ALFRED · READY
         </div>
-        {!adding && (
-          <button type="button" className="button" onClick={() => setAdding(true)}>
-            + New course
-          </button>
-        )}
-      </div>
+        <AlfredCore />
+        <div className="bubble">
+          <h1>{greeting(new Date().getHours())}.</h1>
+          {suggestion && <p>{suggestion.line}</p>}
+        </div>
+        <div className="hero-actions">
+          {suggestion?.action && (
+            <Link to={suggestion.action.to} className="button button-primary">
+              {suggestion.action.label}
+            </Link>
+          )}
+          {!adding && (
+            <button
+              type="button"
+              className={suggestion?.action ? "button" : "button button-primary"}
+              onClick={() => setAdding(true)}
+            >
+              + New course
+            </button>
+          )}
+        </div>
+      </section>
 
       {adding && <NewCourseForm onCancel={() => setAdding(false)} />}
 
       {!courses.data ? (
         <Loading error={courses.error} />
-      ) : courses.data.length === 0 ? (
-        !adding && (
-          <div className="card empty">No courses yet. Create one to upload your first lecture.</div>
-        )
       ) : (
-        <div className="course-grid">
-          {courses.data.map((course) => (
-            <Link key={course.id} to={`/courses/${course.id}`} className="card course-card">
-              <span className="course-name">{course.name}</span>
-              <span className="muted">{describe(course)}</span>
-            </Link>
-          ))}
-        </div>
+        courses.data.length > 0 && (
+          <section className="stack-tight">
+            <h2>Your courses</h2>
+            <div className="course-grid">
+              {courses.data.map((course) => (
+                <Link key={course.id} to={`/courses/${course.id}`} className="card course-card">
+                  <span className="course-name">{course.name}</span>
+                  <span className="course-meta">{describe(course)}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )
       )}
     </div>
   );
 }
 
 function describe(course: CourseSummary): string {
-  if (course.documents === 0) return "No documents yet";
+  if (course.documents === 0) return "no documents yet";
   const sets = course.sets === 0 ? "no practice yet" : plural(course.sets, "practice set");
   return `${plural(course.documents, "document")} · ${sets}`;
 }
@@ -65,7 +84,11 @@ function NewCourseForm({ onCancel }: { onCancel: () => void }) {
   }
 
   return (
-    <form className="card card-pad stack-tight" onSubmit={submit}>
+    <form
+      className="card card-pad stack-tight narrow"
+      style={{ margin: "0 auto", width: "100%" }}
+      onSubmit={submit}
+    >
       <label htmlFor="course-name" className="label">
         Course name
       </label>
