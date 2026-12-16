@@ -5,6 +5,7 @@ import type { AttemptOut, Given, Question, SetDetail } from "../api/client";
 import { isPending, useFlagQuestion, usePracticeSet, useSubmitAttempt } from "../api/hooks";
 import { scoreRemark } from "../alfred";
 import { spacePath } from "../paths";
+import { InterviewRound } from "./InterviewRound";
 import { AlfredCore, AlfredSays } from "../components/Alfred";
 import { CheckIcon, CrossIcon, FlagIcon, PendingIcon, SpinnerIcon } from "../components/icons";
 import { ErrorNote, Loading } from "../components/Status";
@@ -17,6 +18,7 @@ import {
   optionsOf,
   percent,
   plural,
+  isQuiz,
   progressPercent,
 } from "../quiz";
 
@@ -30,7 +32,8 @@ export function SetPage() {
   if (set.data.status === "failed" || set.data.items.length === 0) {
     return <Failed set={set.data} />;
   }
-  return <Quiz set={set.data} />;
+  if (set.data.format === "interview") return <InterviewRound set={set.data} />;
+  return <Quiz set={set.data} questions={set.data.items.filter(isQuiz)} />;
 }
 
 function Generating({ set }: { set: SetDetail }) {
@@ -83,12 +86,12 @@ function Failed({ set }: { set: SetDetail }) {
   );
 }
 
-function Quiz({ set }: { set: SetDetail }) {
+function Quiz({ set, questions }: { set: SetDetail; questions: Question[] }) {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Given>>({});
   const submit = useSubmitAttempt(set);
-  const total = set.items.length;
-  const question = set.items[index];
+  const total = questions.length;
+  const question = questions[index];
 
   function restart() {
     submit.reset();
@@ -97,7 +100,7 @@ function Quiz({ set }: { set: SetDetail }) {
   }
 
   if (submit.data) {
-    return <Results set={set} attempt={submit.data} onRetake={restart} />;
+    return <Results set={set} questions={questions} attempt={submit.data} onRetake={restart} />;
   }
   if (!question) return null;
 
@@ -125,7 +128,7 @@ function Quiz({ set }: { set: SetDetail }) {
           aria-valuemin={0}
           aria-valuemax={100}
         >
-          {set.items.map((item, i) => (
+          {questions.map((item, i) => (
             <span key={item.id} className={segmentClass(item, answers[item.id], i === index)} />
           ))}
         </div>
@@ -230,10 +233,12 @@ function FlagButton({ setId, question }: { setId: string; question: Question }) 
 
 function Results({
   set,
+  questions,
   attempt,
   onRetake,
 }: {
   set: SetDetail;
+  questions: Question[];
   attempt: AttemptOut;
   onRetake: () => void;
 }) {
@@ -269,7 +274,7 @@ function Results({
       </div>
 
       <div className="card list">
-        {set.items.map((question) => {
+        {questions.map((question) => {
           const answer = graded.get(question.id);
           const correct = answer?.correct ?? false;
           return (

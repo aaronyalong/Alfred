@@ -991,6 +991,14 @@ details ul {
   background: var(--bad);
 }
 
+.segment.solid {
+  background: var(--wait);
+}
+
+.segment.skipped {
+  background: var(--line-strong);
+}
+
 .segment.current {
   background: var(--ink);
   box-shadow: 0 0 12px rgba(236, 243, 239, 0.5);
@@ -1104,6 +1112,79 @@ details ul {
 
 .verdict.bad {
   color: var(--bad);
+}
+
+/* --- Interview rounds --- */
+
+.answer-input {
+  min-height: 180px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.your-answer,
+.stronger-answer {
+  margin: 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+}
+
+.stronger-answer {
+  border-left-color: var(--brand);
+  color: var(--ink);
+}
+
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.verdict.rating-strong {
+  color: var(--good);
+}
+
+.verdict.rating-solid {
+  color: var(--wait);
+}
+
+.verdict.rating-needs_work {
+  color: var(--bad);
+}
+
+.points,
+.notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.point {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.point svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.notes li {
+  padding-left: 16px;
+  position: relative;
+}
+
+.notes li::before {
+  content: "·";
+  position: absolute;
+  left: 4px;
+  color: var(--muted);
 }
 
 .source {

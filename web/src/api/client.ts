@@ -16,7 +16,15 @@ export type SetSummary = Schemas["SetSummary"];
 export type SetDetail = Schemas["SetDetail"];
 export type SetIn = Schemas["SetIn"];
 export type SetFormat = Schemas["SetFormat"];
-export type Question = SetDetail["items"][number];
+export type AnyQuestion = SetDetail["items"][number];
+/** A quiz question: multiple choice or true/false, with an answer key. */
+export type Question = Exclude<AnyQuestion, { type: "interview" }>;
+/** An open question about the candidate's own work, answered in their own words. */
+export type InterviewQuestion = Extract<AnyQuestion, { type: "interview" }>;
+export type InterviewKind = InterviewQuestion["kind"];
+export type ResponseOut = Schemas["ResponseOut"];
+export type FeedbackOut = Schemas["FeedbackOut"];
+export type Rating = Schemas["Rating"];
 export type Source = Schemas["SourceOut"];
 export type Bloom = Schemas["Bloom"];
 export type AttemptOut = Schemas["AttemptOut"];

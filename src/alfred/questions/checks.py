@@ -9,7 +9,14 @@ import re
 from collections.abc import Sequence
 
 from alfred.ingest import Document
-from alfred.questions.models import MultipleChoice, Question, Rejected, TrueFalse
+from alfred.questions.models import (
+    InterviewQuestion,
+    MultipleChoice,
+    Question,
+    Rejected,
+    Source,
+    TrueFalse,
+)
 
 MC_OPTIONS = 4
 # Shorter quotes ("VPC", "the model") match almost anywhere, so they prove nothing.
@@ -44,14 +51,7 @@ def check_question(question: Question, document: Document, topic_ids: set[str]) 
         problems.append("question text is empty")
     if not question.explanation.strip():
         problems.append("explanation is empty")
-
-    source = question.source
-    if len("".join(source.quote.split())) < MIN_QUOTE_CHARS:
-        problems.append(f"quote is too short to locate (under {MIN_QUOTE_CHARS} characters)")
-    if not 1 <= source.page <= len(document.pages):
-        problems.append(f"cites {document.unit} {source.page}, which doesn't exist")
-    elif normalize(source.quote) not in normalize(document.page(source.page).text):
-        problems.append(f"quote not found on {document.unit} {source.page}")
+    problems += check_source(question.source, document)
 
     if not question.topic_ids:
         problems.append("no topic")
@@ -61,6 +61,32 @@ def check_question(question: Question, document: Document, topic_ids: set[str]) 
     if isinstance(question, MultipleChoice):
         problems += _check_options(question)
     return problems
+
+
+def check_source(source: Source, document: Document) -> list[str]:
+    """The citation: the quote must be long enough to mean something, and on its page."""
+    problems: list[str] = []
+    if len("".join(source.quote.split())) < MIN_QUOTE_CHARS:
+        problems.append(f"quote is too short to locate (under {MIN_QUOTE_CHARS} characters)")
+    if not 1 <= source.page <= len(document.pages):
+        problems.append(f"cites {document.unit} {source.page}, which doesn't exist")
+    elif normalize(source.quote) not in normalize(document.page(source.page).text):
+        problems.append(f"quote not found on {document.unit} {source.page}")
+    return problems
+
+
+KEY_POINTS = (2, 4)  # how many a question needs: one is a quiz, five is an essay
+
+
+def check_interview_question(question: InterviewQuestion, document: Document) -> list[str]:
+    problems: list[str] = []
+    if not question.question.strip():
+        problems.append("question text is empty")
+    low, high = KEY_POINTS
+    points = [p for p in question.key_points if p.strip()]
+    if not low <= len(points) == len(question.key_points) <= high:
+        problems.append(f"needs {low} to {high} key points, has {len(points)}")
+    return problems + check_source(question.source, document)
 
 
 def _check_options(question: MultipleChoice) -> list[str]:

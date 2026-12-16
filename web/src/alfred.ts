@@ -1,6 +1,7 @@
 // What Alfred says, worked out from data the app already has. No React in here, so it can be
 // tested directly. Alfred only says what is true now: no made-up streaks or due counts.
 import type { SpaceDetail, SpaceSummary } from "./api/client";
+import { ROUND_QUESTIONS } from "./interview";
 import { plural } from "./quiz";
 
 export interface Suggestion {
@@ -58,7 +59,7 @@ export function aboutYouSuggestion(space: SpaceDetail | undefined): Suggestion {
   const ready = documents.filter((d) => d.status === "ready").length;
   if (ready > 0) {
     return {
-      line: `I've read ${plural(ready, "document")} about you: what an interviewer would read before meeting you.`,
+      line: `I've read ${plural(ready, "document")} about you. Ready for ${ROUND_QUESTIONS} questions an interviewer would ask?`,
     };
   }
   if (documents.length > 0) {

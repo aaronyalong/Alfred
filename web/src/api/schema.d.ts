@@ -178,6 +178,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/questions/{question_id}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Question
+         * @description Queues feedback on a typed answer to an interview question. Poll the response.
+         */
+        post: operations["answer_question_api_questions__question_id__responses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/responses/{response_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Response */
+        get: operations["get_response_api_responses__response_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/questions/{question_id}/flag": {
         parameters: {
             query?: never;
@@ -304,6 +341,25 @@ export interface components {
          * @enum {string}
          */
         DocumentStatus: "queued" | "parsing" | "ready" | "failed";
+        /** FeedbackOut */
+        FeedbackOut: {
+            rating: components["schemas"]["Rating"];
+            /** Covered */
+            covered: boolean[];
+            /** Went Well */
+            went_well: string[];
+            /** To Improve */
+            to_improve: string[];
+            /** Stronger Answer */
+            stronger_answer: string | null;
+            /** Notes */
+            notes: string[];
+        };
+        /**
+         * FeedbackStatus
+         * @enum {string}
+         */
+        FeedbackStatus: "queued" | "reading" | "ready" | "failed";
         /** FlagIn */
         FlagIn: {
             /** Flagged */
@@ -353,6 +409,37 @@ export interface components {
          * @enum {string}
          */
         ImportStatus: "queued" | "fetching" | "done" | "failed";
+        /**
+         * InterviewKind
+         * @description What an interview question about the candidate's own work asks for.
+         * @enum {string}
+         */
+        InterviewKind: "walkthrough" | "decision" | "tradeoff" | "numbers" | "role" | "behavioral";
+        /**
+         * InterviewOut
+         * @description An open question about the candidate's own work. The key points are what a strong
+         *     answer covers; the page shows them after an answer, never before.
+         */
+        InterviewOut: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "interview";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["InterviewKind"];
+            /** Question */
+            question: string;
+            /** Key Points */
+            key_points: string[];
+            source: components["schemas"]["SourceOut"];
+            /** Flagged */
+            flagged: boolean;
+        };
         /** MultipleChoiceOut */
         MultipleChoiceOut: {
             /**
@@ -388,6 +475,40 @@ export interface components {
             text: string;
             /** Issues */
             issues: string[];
+        };
+        /**
+         * Rating
+         * @enum {string}
+         */
+        Rating: "strong" | "solid" | "needs_work";
+        /** ResponseIn */
+        ResponseIn: {
+            /** Text */
+            text: string;
+        };
+        /** ResponseOut */
+        ResponseOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /** Text */
+            text: string;
+            status: components["schemas"]["FeedbackStatus"];
+            /** Error */
+            error: string | null;
+            feedback: components["schemas"]["FeedbackOut"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** Score */
         Score: {
@@ -428,13 +549,13 @@ export interface components {
             /** Space Name */
             space_name: string;
             /** Items */
-            items: (components["schemas"]["MultipleChoiceOut"] | components["schemas"]["TrueFalseOut"])[];
+            items: (components["schemas"]["MultipleChoiceOut"] | components["schemas"]["TrueFalseOut"] | components["schemas"]["InterviewOut"])[];
         };
         /**
          * SetFormat
          * @enum {string}
          */
-        SetFormat: "mixed" | "multiple_choice" | "true_false";
+        SetFormat: "mixed" | "multiple_choice" | "true_false" | "interview";
         /** SetIn */
         SetIn: {
             /** Document Ids */
@@ -936,6 +1057,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_question_api_questions__question_id__responses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_response_api_responses__response_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseOut"];
                 };
             };
             /** @description Validation Error */

@@ -1,12 +1,12 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import type { SetSummary } from "../api/client";
 import { useDeleteSpace, useSpace } from "../api/hooks";
 import { courseSuggestion } from "../alfred";
 import { AlfredSays } from "../components/Alfred";
 import { DocumentList, UploadZone } from "../components/Documents";
-import { ErrorNote, Loading, Pill } from "../components/Status";
-import { FORMAT_LABELS, percent, plural } from "../quiz";
+import { SetList } from "../components/Sets";
+import { ErrorNote, Loading } from "../components/Status";
+import { plural } from "../quiz";
 
 export function CoursePage() {
   const { courseId = "" } = useParams();
@@ -62,56 +62,12 @@ export function CoursePage() {
             <span className="muted small">Needs a document that is ready.</span>
           )}
         </div>
-        <div className="card list">
-          {sets.length === 0 && <div className="empty">No practice sets yet.</div>}
-          {sets.map((set) => (
-            <SetRow key={set.id} set={set} />
-          ))}
-        </div>
+        <SetList sets={sets} empty="No practice sets yet." />
       </section>
 
       <DeleteCourse courseId={courseId} name={name} />
     </div>
   );
-}
-
-function SetRow({ set }: { set: SetSummary }) {
-  const date = new Date(set.created_at).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-  const size = set.status === "ready" ? set.questions : set.count;
-  return (
-    <Link to={`/sets/${set.id}`} className="list-row">
-      <div className="list-main">
-        <span className="list-title">{set.name}</span>
-        <span className="small muted mono">
-          {plural(size, "question")} · {FORMAT_LABELS[set.format]} · {date}
-        </span>
-        {set.error && <span className="small error">{set.error}</span>}
-      </div>
-      <div className="list-side">
-        <SetStatus set={set} />
-      </div>
-    </Link>
-  );
-}
-
-function SetStatus({ set }: { set: SetSummary }) {
-  switch (set.status) {
-    case "failed":
-      return <Pill tone="bad">Failed</Pill>;
-    case "queued":
-      return <Pill tone="wait">Queued</Pill>;
-    case "generating":
-      return <Pill tone="wait">Writing questions…</Pill>;
-    case "ready":
-      return set.last_score ? (
-        <strong>{percent(set.last_score.correct, set.last_score.total)}</strong>
-      ) : (
-        <span className="muted small">Not taken yet</span>
-      );
-  }
 }
 
 function DeleteCourse({ courseId, name }: { courseId: string; name: string }) {

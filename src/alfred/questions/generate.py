@@ -264,8 +264,9 @@ def _parse[M: BaseModel](response: BetaMessage, model: type[M], what: str) -> M:
         raise GenerationError(f"the model returned an invalid {what}{cut}") from e
 
 
-def render_document(document: Document) -> str:
-    """The document as the model sees it: each page's text, numbered as it will be cited."""
+def render_document(document: Document, number: int | None = None) -> str:
+    """The document as the model sees it: each page's text, numbered as it will be cited.
+    `number` numbers the document itself, when the model sees several to cite from."""
     unit = document.unit.value
     pages: list[str] = []
     for page in document.pages:
@@ -275,7 +276,9 @@ def render_document(document: Document) -> str:
         text = "\n\n".join(map(_render_block, page.blocks))
         pages.append(f'<{unit} number="{page.number}"{notes}>\n{text}\n</{unit}>')
     name = html.escape(document.source_name)
-    return f'<document name="{name}" unit="{unit}">\n' + "\n".join(pages) + "\n</document>"
+    numbered = f'number="{number}" ' if number is not None else ""
+    head = f'<document {numbered}name="{name}" unit="{unit}">\n'
+    return head + "\n".join(pages) + "\n</document>"
 
 
 def _render_block(block: Block) -> str:

@@ -17,6 +17,7 @@ from pydantic_core import PydanticCustomError
 
 from alfred.db.models import (
     DocumentStatus,
+    FeedbackStatus,
     ImportKind,
     ImportStatus,
     SetFormat,
@@ -25,7 +26,7 @@ from alfred.db.models import (
 )
 from alfred.imports import github_user, website_url
 from alfred.ingest import SourceFormat, Unit
-from alfred.questions import Bloom
+from alfred.questions import Bloom, InterviewKind, Rating
 
 MAX_QUESTIONS = 50
 
@@ -169,7 +170,22 @@ class TrueFalseOut(_QuestionOut):
     answer: bool
 
 
-QuestionOut = Annotated[MultipleChoiceOut | TrueFalseOut, Field(discriminator="type")]
+class InterviewOut(BaseModel):
+    """An open question about the candidate's own work. The key points are what a strong
+    answer covers; the page shows them after an answer, never before."""
+
+    type: Literal["interview"] = "interview"
+    id: uuid.UUID
+    kind: InterviewKind
+    question: str
+    key_points: list[str]
+    source: SourceOut
+    flagged: bool
+
+
+QuestionOut = Annotated[
+    MultipleChoiceOut | TrueFalseOut | InterviewOut, Field(discriminator="type")
+]
 
 
 class SetDetail(SetSummary):
@@ -202,6 +218,30 @@ class AttemptOut(BaseModel):
     correct: int
     total: int
     answers: list[AnswerOut]
+
+
+class ResponseIn(_In):
+    # About ten minutes of speaking is plenty for one answer.
+    text: str = Field(min_length=1, max_length=8000)
+
+
+class FeedbackOut(BaseModel):
+    rating: Rating
+    covered: list[bool]  # one per key point of the question
+    went_well: list[str]
+    to_improve: list[str]
+    stronger_answer: str | None
+    notes: list[str]
+
+
+class ResponseOut(BaseModel):
+    id: uuid.UUID
+    question_id: uuid.UUID
+    text: str
+    status: FeedbackStatus
+    error: str | None
+    feedback: FeedbackOut | None  # once status is ready
+    created_at: datetime
 
 
 class FlagIn(_In):

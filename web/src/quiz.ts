@@ -1,5 +1,5 @@
 // Quiz logic with no React in it, so it can be tested directly.
-import type { Bloom, Given, Question, SetFormat, Source } from "./api/client";
+import type { AnyQuestion, Bloom, Given, Question, SetFormat, Source } from "./api/client";
 
 const LETTERS = "ABCDEFGH";
 
@@ -13,7 +13,12 @@ export const FORMAT_LABELS: Record<SetFormat, string> = {
   mixed: "mixed",
   multiple_choice: "multiple choice",
   true_false: "true / false",
+  interview: "interview",
 };
+
+export function isQuiz(question: AnyQuestion): question is Question {
+  return question.type !== "interview";
+}
 
 export interface Option {
   letter: string;

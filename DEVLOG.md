@@ -4,6 +4,46 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-15: Interview rounds: open questions about your own work, with feedback
+
+"About you" now has interview practice. A round is 5 open questions, of the kind a hiring
+manager asks after reading a portfolio. Each is answered in writing and read by Alfred.
+
+**Questions:** one call sees every chosen document at once (portfolio pages, resume,
+READMEs), numbered, so it can choose what is worth asking about and spread questions
+across projects. Six kinds: walkthrough, design decision, trade-off, numbers ("how did you
+measure that?"), role on a team project, behavioral built on a real item. Each question
+cites a document, page and exact quote, checked by the same code as quiz questions. Instead
+of an answer key it has 2 to 4 **key points**, facts from the material that a strong answer
+covers. Questions that fail a check are stored as rejected with their reasons, as before.
+The material block is marked for prompt caching, so later rounds read it cheaply.
+
+**Feedback:** an answer is a `responses` row and a worker job, since it is a model call
+(seconds), and polled by the page. The call gets the cited document, the question, its key
+points and the answer, and returns which key points were covered, a rating (strong, solid,
+needs work), up to 3 things that worked and 3 to improve, and a stronger version of the
+answer in the candidate's own facts.
+
+**The stronger answer is checked by code:** a model rewriting someone's answer is tempted to
+improve their results ("cut latency by 40%"). Every number in the draft must appear in the
+answer or in the cited document. If one doesn't, the draft is not shown, and a note says
+which number couldn't be traced. Numbers are the most damaging thing to invent in an
+interview; invented names or events aren't caught by this check.
+
+**Design choices:**
+- No numeric score per answer: covered key points ("2 of 3") plus a three-level rating,
+  which is easier to judge consistently and to evaluate later.
+- The key points are hidden until an answer is in, so a question can't be answered by
+  reading them back.
+- A practice set's format decides the kind: `interview` only in About you, quiz formats only
+  in courses. Interview rounds have no Attempt: answers are judged one at a time.
+
+**Not measured yet:** neither prompt has been run on a real model at this point; the tests
+use a fake client. The feedback also needs its own eval: answers scored by hand, compared
+with Alfred's ratings and key-point calls, before its judgments can be trusted.
+
+---
+
 ## 2026-12-15: Importing your own material: a website and a GitHub account
 
 "About you" starts from links, not only uploads: a portfolio site and a GitHub username.

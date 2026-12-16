@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import type { DocumentOut, ImportOut, SpaceDetail } from "../api/client";
 import { serve } from "../test-api";
@@ -47,8 +47,11 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <AboutYouPage />
+      <MemoryRouter initialEntries={["/about-you"]}>
+        <Routes>
+          <Route path="/about-you" element={<AboutYouPage />} />
+          <Route path="/sets/:setId" element={<p>The round</p>} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -124,4 +127,26 @@ test("a refused address is explained", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Enter a web address, like example.com.",
   );
+});
+
+test("a round is started over everything read so far, and opened", async () => {
+  const user = userEvent.setup();
+  let asked: unknown;
+  serve({
+    "GET /api/spaces": () => [{ id: "p1", kind: "personal", name: "About you" }],
+    "GET /api/spaces/p1": () => ({ ...space, documents: [page] }),
+    "POST /api/spaces/p1/sets": async (request) => {
+      asked = await request.json();
+      return { id: "s9" };
+    },
+  });
+  renderPage();
+
+  expect(
+    await screen.findByText(/Ready for 5 questions an interviewer would ask/),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Start an interview round" }));
+
+  expect(await screen.findByText("The round")).toBeInTheDocument();
+  expect(asked).toEqual({ document_ids: ["d1"], count: 5, format: "interview" });
 });

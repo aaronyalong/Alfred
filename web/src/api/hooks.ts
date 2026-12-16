@@ -13,6 +13,7 @@ const keys = {
   allSpaces: ["spaces"] as const,
   pages: (id: string) => ["documents", id, "pages"] as const,
   set: (id: string) => ["sets", id] as const,
+  response: (id: string) => ["responses", id] as const,
 };
 
 export function isWorking(space: SpaceDetail): boolean {
@@ -152,6 +153,37 @@ export function useSubmitAttempt(set: SetDetail) {
       ),
     // The space's page shows each set's latest score.
     onSuccess: () => client.invalidateQueries({ queryKey: keys.space(set.space_id) }),
+  });
+}
+
+/** Sends a typed answer to an interview question; the worker then writes feedback on it. */
+export function useAnswerQuestion() {
+  return useMutation({
+    mutationFn: async ({ questionId, text }: { questionId: string; text: string }) =>
+      unwrap(
+        await api.POST("/api/questions/{question_id}/responses", {
+          params: { path: { question_id: questionId } },
+          body: { text },
+        }),
+      ),
+  });
+}
+
+/** An answer and its feedback, polled until the feedback is written. */
+export function useResponse(id: string | null) {
+  return useQuery({
+    queryKey: keys.response(id ?? ""),
+    enabled: id !== null,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/responses/{response_id}", {
+          params: { path: { response_id: id ?? "" } },
+        }),
+      ),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "queued" || status === "reading" ? POLL_MS : false;
+    },
   });
 }
 

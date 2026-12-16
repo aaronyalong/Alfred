@@ -1,10 +1,13 @@
 import { type FormEvent, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
-import type { ImportIn, ImportOut } from "../api/client";
-import { useCreateImport, useCreateSpace, useSpace, useSpaces } from "../api/hooks";
+import type { DocumentOut, ImportIn, ImportOut } from "../api/client";
+import { useCreateImport, useCreateSet, useCreateSpace, useSpace, useSpaces } from "../api/hooks";
 import { aboutYouSuggestion } from "../alfred";
 import { AlfredSays } from "../components/Alfred";
 import { DocumentList, UploadZone } from "../components/Documents";
+import { SetList } from "../components/Sets";
+import { ROUND_QUESTIONS } from "../interview";
 import { ErrorNote, Loading, Pill } from "../components/Status";
 import { plural } from "../quiz";
 
@@ -32,14 +35,24 @@ function Intro() {
 function AboutYou({ spaceId }: { spaceId: string }) {
   const space = useSpace(spaceId);
   if (!space.data) return <Loading error={space.error} />;
-  const { documents, imports } = space.data;
+  const { documents, imports, sets } = space.data;
+  const ready = documents.filter((d) => d.status === "ready");
 
   return (
     <div className="stack">
       <Heading />
       <AlfredSays tone="lit">
-        <p className="alfred-line">{aboutYouSuggestion(space.data).line}</p>
+        <div className="row">
+          <p className="alfred-line">{aboutYouSuggestion(space.data).line}</p>
+          {ready.length > 0 && <StartRound spaceId={spaceId} documents={ready} />}
+        </div>
       </AlfredSays>
+      {sets.length > 0 && (
+        <section className="stack-tight">
+          <h2>Interview rounds</h2>
+          <SetList sets={sets} empty="No rounds yet." />
+        </section>
+      )}
       <ImportForm spaceId={spaceId} />
       {imports.length > 0 && (
         <section className="stack-tight">
@@ -60,6 +73,33 @@ function AboutYou({ spaceId }: { spaceId: string }) {
         title="Add your resume"
         hint="Or anything your site leaves out · PDF or Word · originals are deleted after reading"
       />
+    </div>
+  );
+}
+
+/** Starts a round over everything read so far, and opens it. */
+function StartRound({ spaceId, documents }: { spaceId: string; documents: DocumentOut[] }) {
+  const create = useCreateSet(spaceId);
+  const navigate = useNavigate();
+
+  function start() {
+    create.mutate(
+      { document_ids: documents.map((d) => d.id), count: ROUND_QUESTIONS, format: "interview" },
+      { onSuccess: (round) => navigate(`/sets/${round.id}`) },
+    );
+  }
+
+  return (
+    <div className="stack-tight">
+      <button
+        type="button"
+        className="button button-primary"
+        disabled={create.isPending}
+        onClick={start}
+      >
+        {create.isPending ? "Starting…" : "Start an interview round"}
+      </button>
+      <ErrorNote error={create.error} />
     </div>
   );
 }

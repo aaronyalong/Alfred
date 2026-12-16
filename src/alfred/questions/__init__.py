@@ -1,10 +1,15 @@
 """Generate practice questions from Documents, and check them."""
 
 from alfred.questions.models import (
+    AnyQuestion,
     Bloom,
+    Feedback,
+    InterviewKind,
+    InterviewQuestion,
     MultipleChoice,
     Question,
     QuestionSet,
+    Rating,
     Rejected,
     Source,
     Topic,
@@ -13,10 +18,15 @@ from alfred.questions.models import (
 )
 
 __all__ = [
+    "AnyQuestion",
     "Bloom",
+    "Feedback",
+    "InterviewKind",
+    "InterviewQuestion",
     "MultipleChoice",
     "Question",
     "QuestionSet",
+    "Rating",
     "Rejected",
     "Source",
     "Topic",

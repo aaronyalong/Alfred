@@ -65,6 +65,54 @@ class TrueFalse(_Question):
 Question = Annotated[MultipleChoice | TrueFalse, Field(discriminator="type")]
 
 
+class InterviewKind(StrEnum):
+    """What an interview question about the candidate's own work asks for."""
+
+    WALKTHROUGH = "walkthrough"  # "Walk me through how X works"
+    DECISION = "decision"  # why X and not the alternative
+    TRADEOFF = "tradeoff"  # what a choice cost, its limits, what you'd change
+    NUMBERS = "numbers"  # how a result on the page was measured or achieved
+    ROLE = "role"  # on a team project, what was yours
+    BEHAVIORAL = "behavioral"  # "Tell me about a time...", built on a real item
+
+
+class InterviewQuestion(_Frozen):
+    """An open question about the candidate's own material, answered in their own words.
+
+    There is no answer key: `key_points` are what a strong answer covers, taken from the
+    material, and an answer is graded against them.
+    """
+
+    type: Literal["interview"] = "interview"
+    kind: InterviewKind
+    question: str
+    key_points: tuple[str, ...]
+    source: Source  # in the document stored with the question
+
+
+# Every kind of question a practice set can hold.
+AnyQuestion = Annotated[MultipleChoice | TrueFalse | InterviewQuestion, Field(discriminator="type")]
+
+
+class Rating(StrEnum):
+    STRONG = "strong"  # clear, specific, covers the key points, owns the decisions
+    SOLID = "solid"  # right, but thin, vague or missing a point
+    NEEDS_WORK = "needs_work"  # wrong, off the question, or too vague to judge
+
+
+class Feedback(_Frozen):
+    """An interviewer's read of one answer."""
+
+    rating: Rating
+    covered: tuple[bool, ...]  # one per key point of the question, in order
+    went_well: tuple[str, ...]
+    to_improve: tuple[str, ...]
+    # The answer as it could be said, from the candidate's own facts only. None when the
+    # draft used a fact that couldn't be traced to them (see interview.py).
+    stronger_answer: str | None
+    notes: tuple[str, ...] = ()  # about the feedback itself, shown to the candidate
+
+
 class Rejected(_Frozen):
     question: Question
     problems: tuple[str, ...]

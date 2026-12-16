@@ -13,19 +13,23 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
+from pydantic import TypeAdapter
 from sqlalchemy import select
 
 from alfred import jobs, uploads
 from alfred.db.models import (
     DocumentRecord,
     DocumentStatus,
+    FeedbackStatus,
     ImportKind,
     ImportRecord,
     ImportStatus,
     JobKind,
     PracticeSet,
     QuestionRecord,
+    ResponseRecord,
     SetFormat,
     SetStatus,
 )
@@ -34,8 +38,9 @@ from alfred.imports import Fetcher, FetchError, read_github, read_website
 from alfred.ingest import Document, Engine, IngestError, ingest
 from alfred.ingest.vision import VisionReader
 from alfred.llm import Usage, default_cache
-from alfred.questions import QuestionSet, TopicMap
+from alfred.questions import AnyQuestion, InterviewQuestion, TopicMap
 from alfred.questions.generate import TRUE_FALSE_SHARE, GenerationError, Generator
+from alfred.questions.interview import Interviewer
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +51,15 @@ _TRUE_FALSE_SHARES = {
     SetFormat.MULTIPLE_CHOICE: 0.0,
     SetFormat.TRUE_FALSE: 1.0,
 }
+
+
+_ANY_QUESTION: TypeAdapter[AnyQuestion] = TypeAdapter(AnyQuestion)
+
+# A ready document: its id, its parsed content and its topic map.
+_Source = tuple[uuid.UUID, Document, TopicMap]
+# Questions to store: the document each cites, the question, and why it was rejected (or None).
+_Rows = list[tuple[uuid.UUID, dict[str, Any], list[str] | None]]
+Cost = float | None
 
 
 class JobFailed(Exception):
@@ -64,6 +78,7 @@ class Worker:
     make_vision: Callable[[], VisionReader] = _vision_reader
     make_generator: Callable[[], Generator] = Generator
     make_fetcher: Callable[[], Fetcher] = Fetcher
+    make_interviewer: Callable[[], Interviewer] = Interviewer
 
     def run_forever(self, *, poll_seconds: float = 2.0) -> None:
         # On `docker stop`, exit like on Ctrl-C, so the job in progress is put back.
@@ -85,6 +100,7 @@ class Worker:
             JobKind.INGEST_DOCUMENT: (self._ingest_document, self._fail_document),
             JobKind.GENERATE_SET: (self._generate_set, self._fail_set),
             JobKind.IMPORT_SOURCES: (self._import_sources, self._fail_import),
+            JobKind.GIVE_FEEDBACK: (self._give_feedback, self._fail_feedback),
         }[kind]
         error = None
         try:
@@ -207,7 +223,7 @@ class Worker:
             if record is None:
                 return
             record.status = SetStatus.GENERATING
-            count, share = record.count, _TRUE_FALSE_SHARES[record.format]
+            count, set_format = record.count, record.format
             sources = [
                 (d.id, Document.model_validate(d.content), TopicMap.model_validate(d.topics))
                 for d in record.documents
@@ -216,44 +232,91 @@ class Worker:
         if not sources:
             raise JobFailed("None of the chosen documents is ready.")
 
-        generator = self.make_generator()
-        shares = allocate(count, [sum(bool(p.text) for p in doc.pages) for _, doc, _ in sources])
-        results: list[tuple[uuid.UUID, QuestionSet]] = []
         try:
-            for (document_id, document, topics), n in zip(sources, shares, strict=True):
-                if n:
-                    questions = generator.generate(
-                        document, count=n, true_false_share=share, topics=topics
-                    )
-                    results.append((document_id, questions))
+            if set_format is SetFormat.INTERVIEW:
+                rows, cost = self._write_interview(sources, count)
+            else:
+                rows, cost = self._write_quiz(sources, count, _TRUE_FALSE_SHARES[set_format])
         except GenerationError as e:
             raise JobFailed(str(e)) from e
-        if not any(questions.questions for _, questions in results):
+        if all(problems is not None for _, _, problems in rows):
             raise JobFailed("None of the questions passed the quality checks. Please try again.")
 
         with self.sessions.begin() as session:
             record = session.get(PracticeSet, set_id)
             if record is None:
                 return
-            rows = [
-                (document_id, question.model_dump(mode="json"), problems)
-                for document_id, questions in results
-                for question, problems in (
-                    *((q, None) for q in questions.questions),
-                    *((r.question, list(r.problems)) for r in questions.rejected),
-                )
-            ]
             record.questions = [
                 QuestionRecord(document_id=document_id, position=n, data=data, problems=problems)
                 for n, (document_id, data, problems) in enumerate(rows)
             ]
-            record.cost_usd = _cost(generator.usage)
+            record.cost_usd = cost
             record.status = SetStatus.READY
+
+    def _write_quiz(self, sources: list[_Source], count: int, share: float) -> tuple[_Rows, Cost]:
+        """Quiz questions, document by document, in proportion to each one's size."""
+        generator = self.make_generator()
+        shares = allocate(count, [sum(bool(p.text) for p in doc.pages) for _, doc, _ in sources])
+        rows: _Rows = []
+        for (document_id, document, topics), n in zip(sources, shares, strict=True):
+            if n:
+                questions = generator.generate(
+                    document, count=n, true_false_share=share, topics=topics
+                )
+                rows += [
+                    (document_id, q.model_dump(mode="json"), None) for q in questions.questions
+                ]
+                rows += [
+                    (document_id, r.question.model_dump(mode="json"), list(r.problems))
+                    for r in questions.rejected
+                ]
+        return rows, _cost(generator.usage)
+
+    def _write_interview(self, sources: list[_Source], count: int) -> tuple[_Rows, Cost]:
+        """Interview questions, written over all the documents at once."""
+        interviewer = self.make_interviewer()
+        drafted = interviewer.write([document for _, document, _ in sources], count=count)
+        rows: _Rows = [
+            (sources[d.document][0], d.question.model_dump(mode="json"), list(d.problems) or None)
+            for d in drafted
+        ]
+        return rows, _cost(interviewer.usage)
 
     def _fail_set(self, set_id: uuid.UUID, error: str) -> None:
         with self.sessions.begin() as session:
             if record := session.get(PracticeSet, set_id):
                 record.status, record.error = SetStatus.FAILED, error
+
+    # --- Feedback on an interview answer ----------------------------------------------------
+
+    def _give_feedback(self, response_id: uuid.UUID) -> None:
+        with self.sessions.begin() as session:
+            record = session.get(ResponseRecord, response_id)
+            if record is None:
+                return
+            record.status = FeedbackStatus.READING
+            question = _ANY_QUESTION.validate_python(record.question.data)
+            document = Document.model_validate(record.question.document.content)
+            answer = record.text
+        if not isinstance(question, InterviewQuestion):
+            raise JobFailed("Only interview questions get feedback.")
+
+        interviewer = self.make_interviewer()
+        try:
+            feedback = interviewer.feedback(question, answer, document)
+        except GenerationError as e:
+            raise JobFailed(str(e)) from e
+
+        with self.sessions.begin() as session:
+            if record := session.get(ResponseRecord, response_id):
+                record.feedback = feedback.model_dump(mode="json")
+                record.cost_usd = _cost(interviewer.usage)
+                record.status = FeedbackStatus.READY
+
+    def _fail_feedback(self, response_id: uuid.UUID, error: str) -> None:
+        with self.sessions.begin() as session:
+            if record := session.get(ResponseRecord, response_id):
+                record.status, record.error = FeedbackStatus.FAILED, error
 
 
 def allocate(count: int, weights: list[int]) -> list[int]:

@@ -26,12 +26,16 @@ from alfred.api.schemas import (
     AttemptOut,
     DocumentOut,
     DocumentPages,
+    FeedbackOut,
     FlagIn,
     ImportIn,
     ImportOut,
+    InterviewOut,
     MultipleChoiceOut,
     PageOut,
     QuestionOut,
+    ResponseIn,
+    ResponseOut,
     Score,
     SetDetail,
     SetIn,
@@ -52,6 +56,8 @@ from alfred.db.models import (
     JobKind,
     PracticeSet,
     QuestionRecord,
+    ResponseRecord,
+    SetFormat,
     SetStatus,
     Space,
     SpaceKind,
@@ -60,11 +66,18 @@ from alfred.db.models import (
 from alfred.db.session import Sessions, make_sessions
 from alfred.ingest import Document, IngestError, Limits
 from alfred.ingest.detect import detect_format
-from alfred.questions import MultipleChoice, Question, TopicMap
+from alfred.questions import (
+    AnyQuestion,
+    Feedback,
+    InterviewQuestion,
+    MultipleChoice,
+    Question,
+    TopicMap,
+)
 
 MAX_UPLOAD_BYTES = Limits().max_bytes
 _CHUNK = 1024 * 1024
-_QUESTION: TypeAdapter[Question] = TypeAdapter(Question)
+_QUESTION: TypeAdapter[AnyQuestion] = TypeAdapter(AnyQuestion)
 
 router = APIRouter(prefix="/api")
 
@@ -291,10 +304,19 @@ def create_set(space_id: uuid.UUID, body: SetIn, db: Db) -> SetSummary:
         )
     if waiting := [d.name for d in documents if d.status is not DocumentStatus.READY]:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Not ready yet: {', '.join(waiting)}")
+    # "About you" is practiced as interviews, courses as quizzes.
+    interview = body.format is SetFormat.INTERVIEW
+    if interview != (space.kind is SpaceKind.PERSONAL):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Interview rounds are for About you; courses use quiz formats.",
+        )
 
+    rounds = sum(s.format is SetFormat.INTERVIEW for s in space.sets)
+    default_name = f"Interview round {rounds + 1}" if interview else _default_name(documents)
     record = PracticeSet(
         space=space,
-        name=body.name or _default_name(documents),
+        name=body.name or default_name,
         count=body.count,
         format=body.format,
         documents=documents,
@@ -331,7 +353,15 @@ def submit_attempt(set_id: uuid.UUID, body: AttemptIn, db: Db) -> AttemptOut:
     record = _get(db, PracticeSet, set_id)
     if record.status is not SetStatus.READY:
         raise HTTPException(status.HTTP_409_CONFLICT, "This practice set is not ready yet.")
-    questions = {q.id: _question(q) for q in record.questions if q.problems is None}
+    if record.format is SetFormat.INTERVIEW:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Interview questions are answered one at a time."
+        )
+    questions = {
+        q.id: question
+        for q in record.questions
+        if q.problems is None and not isinstance(question := _question(q), InterviewQuestion)
+    }
     given = {a.question_id: a.answer for a in body.answers}
     if set(given) - set(questions):
         raise HTTPException(
@@ -360,6 +390,43 @@ def submit_attempt(set_id: uuid.UUID, body: AttemptIn, db: Db) -> AttemptOut:
 def _is_correct(question: Question, given: int | bool | None) -> bool:
     # bool is a kind of int in Python, so the types are compared too: true is not option 1.
     return type(given) is type(question.answer) and given == question.answer
+
+
+@router.post("/questions/{question_id}/responses", status_code=status.HTTP_202_ACCEPTED)
+def answer_question(question_id: uuid.UUID, body: ResponseIn, db: Db) -> ResponseOut:
+    """Queues feedback on a typed answer to an interview question. Poll the response."""
+    question = _get(db, QuestionRecord, question_id)
+    if question.problems is not None or question.data.get("type") != "interview":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Only interview questions take a typed answer."
+        )
+    record = ResponseRecord(question_id=question.id, text=body.text)
+    db.add(record)
+    db.flush()
+    jobs.enqueue(db, JobKind.GIVE_FEEDBACK, record.id)
+    db.commit()
+    return _response_out(record)
+
+
+@router.get("/responses/{response_id}")
+def get_response(response_id: uuid.UUID, db: Db) -> ResponseOut:
+    return _response_out(_get(db, ResponseRecord, response_id))
+
+
+def _response_out(record: ResponseRecord) -> ResponseOut:
+    feedback = None
+    if record.feedback is not None:
+        given = Feedback.model_validate(record.feedback)
+        feedback = FeedbackOut.model_validate(given.model_dump())
+    return ResponseOut(
+        id=record.id,
+        question_id=record.question_id,
+        text=record.text,
+        status=record.status,
+        error=record.error,
+        feedback=feedback,
+        created_at=record.created_at,
+    )
 
 
 @router.put("/questions/{question_id}/flag", status_code=status.HTTP_204_NO_CONTENT)
@@ -436,7 +503,7 @@ def _set_summary(record: PracticeSet, questions: int) -> dict[str, Any]:
     }
 
 
-def _question(record: QuestionRecord) -> Question:
+def _question(record: QuestionRecord) -> AnyQuestion:
     return _QUESTION.validate_python(record.data)
 
 
@@ -451,6 +518,28 @@ def _question_outs(record: PracticeSet) -> list[QuestionOut]:
         if row.problems is not None:
             continue
         question, document = _question(row), documents[row.document_id]
+        source = SourceOut.model_validate(
+            {
+                "document_id": document.id,
+                "document_name": document.name,
+                "unit": document.unit,
+                "page": question.source.page,
+                "quote": question.source.quote,
+            }
+        )
+        flagged = row.flagged_at is not None
+        if isinstance(question, InterviewQuestion):
+            items.append(
+                InterviewOut(
+                    id=row.id,
+                    kind=question.kind,
+                    question=question.question,
+                    key_points=list(question.key_points),
+                    source=source,
+                    flagged=flagged,
+                )
+            )
+            continue
         names = topic_names[row.document_id]
         common: dict[str, Any] = {
             "id": row.id,
@@ -458,16 +547,8 @@ def _question_outs(record: PracticeSet) -> list[QuestionOut]:
             "explanation": question.explanation,
             "bloom": question.bloom,
             "topics": [names.get(topic_id, topic_id) for topic_id in question.topic_ids],
-            "source": SourceOut.model_validate(
-                {
-                    "document_id": document.id,
-                    "document_name": document.name,
-                    "unit": document.unit,
-                    "page": question.source.page,
-                    "quote": question.source.quote,
-                }
-            ),
-            "flagged": row.flagged_at is not None,
+            "source": source,
+            "flagged": flagged,
         }
         if isinstance(question, MultipleChoice):
             items.append(

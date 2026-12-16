@@ -52,6 +52,14 @@ class SetFormat(StrEnum):
     MIXED = "mixed"
     MULTIPLE_CHOICE = "multiple_choice"
     TRUE_FALSE = "true_false"
+    INTERVIEW = "interview"  # open questions about the candidate's own work
+
+
+class FeedbackStatus(StrEnum):
+    QUEUED = "queued"
+    READING = "reading"
+    READY = "ready"
+    FAILED = "failed"
 
 
 class ImportKind(StrEnum):
@@ -70,6 +78,7 @@ class JobKind(StrEnum):
     INGEST_DOCUMENT = "ingest_document"
     GENERATE_SET = "generate_set"
     IMPORT_SOURCES = "import_sources"
+    GIVE_FEEDBACK = "give_feedback"
 
 
 class JobStatus(StrEnum):
@@ -236,13 +245,38 @@ class QuestionRecord(Base):
     )
     document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
     position: Mapped[int]
-    data: Mapped[dict[str, Any]]  # a questions.Question
+    data: Mapped[dict[str, Any]]  # a questions.AnyQuestion
     # Why the code checks rejected it. Rejected questions are kept for review, never shown.
     problems: Mapped[list[str] | None]
     flagged_at: Mapped[datetime | None]  # the student reported a problem with it
 
     set: Mapped[PracticeSet] = relationship(back_populates="questions")
     document: Mapped[DocumentRecord] = relationship()
+
+
+class ResponseRecord(Base):
+    """A typed answer to an interview question, and the feedback the worker gives on it.
+
+    Interview questions are answered one at a time, each read by a model call, so unlike
+    quiz answers they are not graded together in an Attempt.
+    """
+
+    __tablename__ = "responses"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("questions.id", ondelete="CASCADE"), index=True
+    )
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[FeedbackStatus] = mapped_column(
+        _status(FeedbackStatus), default=FeedbackStatus.QUEUED
+    )
+    error: Mapped[str | None] = mapped_column(Text)
+    feedback: Mapped[dict[str, Any] | None]  # a questions.Feedback
+    cost_usd: Mapped[float | None]
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+    question: Mapped[QuestionRecord] = relationship()
 
 
 class Attempt(Base):
@@ -283,7 +317,7 @@ class Job(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     kind: Mapped[JobKind] = mapped_column(_status(JobKind))
-    target_id: Mapped[uuid.UUID]  # the document, practice set or import to work on
+    target_id: Mapped[uuid.UUID]  # the document, practice set, import or response to work on
     status: Mapped[JobStatus] = mapped_column(
         _status(JobStatus), default=JobStatus.QUEUED, index=True
     )
