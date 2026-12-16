@@ -1,0 +1,131 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+
+import type { DocumentOut, SetSummary, SpaceDetail } from "../api/client";
+import { serve } from "../test-api";
+import { TrackPage } from "./TrackPage";
+
+const created = "2026-12-15T10:00:00Z";
+
+function notes(id: string, name: string): DocumentOut {
+  return {
+    id,
+    name,
+    url: null,
+    status: "ready",
+    error: null,
+    format: "markdown",
+    unit: "section",
+    pages: 5,
+    flagged_pages: 0,
+    topics: 5,
+    created_at: created,
+  };
+}
+
+function bank(id: string, documentId: string, name: string): SetSummary {
+  return {
+    id,
+    name,
+    status: "ready",
+    error: null,
+    count: 9,
+    format: "mixed",
+    origin: "bank",
+    document_ids: [documentId],
+    questions: 9,
+    last_score: null,
+    answered: 0,
+    created_at: created,
+  };
+}
+
+const track: SpaceDetail = {
+  id: "t1",
+  kind: "drills",
+  name: "AI engineering",
+  imports: [],
+  documents: [notes("d1", "Retrieval-augmented generation"), notes("d2", "Evals")],
+  sets: [
+    { ...bank("b1", "d1", "Retrieval-augmented generation"), last_score: { correct: 7, total: 9 } },
+    bank("b2", "d2", "Evals"),
+  ],
+};
+
+function renderTrack() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/drills/t1"]}>
+        <Routes>
+          <Route path="/drills/:trackId" element={<TrackPage />} />
+          <Route path="/sets/:setId" element={<p>Set page</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => localStorage.clear());
+
+test("by default, topics are practiced from the free bank", async () => {
+  serve({ "GET /api/spaces/t1": () => track });
+  renderTrack();
+
+  expect(await screen.findByText("2 topics · 18 questions in the bank")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /The question bank/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByText("5 sections · 9 questions in the bank · last 78%")).toBeInTheDocument();
+  // Alfred suggests the topic not taken yet.
+  expect(screen.getByText(/Start with Evals\?/)).toBeInTheDocument();
+  const practice = screen.getAllByRole("link", { name: "Practice" });
+  expect(practice.map((link) => link.getAttribute("href"))).toEqual(["/sets/b1", "/sets/b2"]);
+  expect(screen.queryByRole("button", { name: /Write 10 new/ })).not.toBeInTheDocument();
+});
+
+test("switched to Claude, a topic gets new questions written from its notes", async () => {
+  const user = userEvent.setup();
+  let asked: unknown;
+  serve({
+    "GET /api/spaces/t1": () => track,
+    "POST /api/spaces/t1/sets": async (request) => {
+      asked = await request.json();
+      return { ...bank("s9", "d2", "Evals"), origin: "generated", status: "queued" };
+    },
+  });
+  renderTrack();
+
+  await user.click(await screen.findByRole("button", { name: /New from Claude/ }));
+  expect(screen.getByText(/That uses your API credit/)).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Practice" })).not.toBeInTheDocument();
+  // The choice is remembered for the next visit.
+  expect(localStorage.getItem("alfred.questionSource")).toBe("claude");
+
+  await user.click(screen.getAllByRole("button", { name: "Write 10 new" })[1]!);
+
+  expect(await screen.findByText("Set page")).toBeInTheDocument();
+  expect(asked).toEqual({ document_ids: ["d2"], count: 10, format: "mixed" });
+});
+
+test("a topic's notes can be read on the page", async () => {
+  const user = userEvent.setup();
+  serve({
+    "GET /api/spaces/t1": () => track,
+    "GET /api/documents/d2/pages": () => ({
+      id: "d2",
+      name: "Evals",
+      unit: "section",
+      pages: [{ number: 1, text: "Why evals\n\nAn eval is a set of test inputs.", issues: [] }],
+    }),
+  });
+  renderTrack();
+
+  await user.click((await screen.findAllByRole("button", { name: "Notes" }))[1]!);
+
+  expect(await screen.findByText("Notes · Evals")).toBeInTheDocument();
+  expect(screen.getByText(/An eval is a set of test inputs/)).toBeInTheDocument();
+});

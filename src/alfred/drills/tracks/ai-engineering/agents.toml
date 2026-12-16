@@ -1,0 +1,125 @@
+# Each question cites a section of agents.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "who-executes"
+section = 1
+bloom = "understand_apply"
+question = "With tool use, who actually runs a tool call?"
+options = [
+  "The model, inside a sandbox of its own",
+  "The application, which decides whether it runs",
+  "The user, by copying the call into a terminal",
+  "The model provider's servers, for every tool call",
+]
+answer = 1
+explanation = "The model only asks for a call; the application executes it, which is where permissions and validation are enforced."
+quote = "The model never runs anything itself: the application decides whether and how each call is executed."
+
+[[questions]]
+id = "tool-descriptions"
+section = 1
+bloom = "analyze_evaluate"
+question = "A model keeps calling the wrong one of your tools. What should you improve first?"
+options = [
+  "The tool descriptions",
+  "The model's temperature setting",
+  "The number of tools, by adding more of them",
+  "The parser that reads the model's JSON",
+]
+answer = 0
+explanation = "The model chooses tools from their descriptions, so a vague description is the usual cause of wrong calls."
+quote = "Tool descriptions are prompts."
+
+[[questions]]
+id = "what-is-an-agent"
+section = 2
+bloom = "remember"
+question = "What makes a model an agent rather than a single call?"
+options = [
+  "It runs on a larger, more capable model",
+  "It always returns structured JSON output",
+  "It loops, acting on each result until done",
+  "It has a detailed system prompt describing its role",
+]
+answer = 2
+explanation = "An agent decides its own next step after each result, instead of following steps fixed in code."
+quote = "it decides on an action, calls a tool, reads the result and decides again"
+
+[[questions]]
+id = "agent-or-workflow"
+section = 2
+bloom = "analyze_evaluate"
+question = "A task always runs the same three steps: extract fields, look up a record, write a summary. Should it be an agent or a workflow?"
+options = [
+  "An agent, because agents are more flexible",
+  "An agent, with no limit on its steps",
+  "Either one: they cost about the same",
+  "A workflow with a model call at each step",
+]
+answer = 3
+explanation = "When the steps are known in advance, an agent's flexibility only adds cost, time and testing difficulty."
+quote = "When the steps of a task are known in advance, a workflow where code calls the model at fixed points is usually cheaper and more reliable."
+
+[[questions]]
+id = "context-techniques"
+section = 3
+bloom = "understand_apply"
+question = "Which of these is NOT a way to keep a long-running agent's context under control?"
+options = [
+  "Summarizing old tool results",
+  "Keeping notes in a file the agent can read back",
+  "Raising the temperature so the model writes less",
+  "Handing self-contained subtasks to subagents that return a summary",
+]
+answer = 2
+explanation = "Temperature changes how random sampling is, not how much context the conversation uses."
+quote = "trimming or summarizing old tool results, keeping notes in a file the agent can read back"
+
+[[questions]]
+id = "full-results"
+section = 3
+bloom = "understand_apply"
+question = "Returning a full database table as a tool result is best, so the model never has to ask for more."
+answer = false
+explanation = "Large results waste context and bury what the model needed; return the relevant part with a way to ask for more."
+quote = "Returning a whole web page or a full database table wastes context"
+
+[[questions]]
+id = "compounding-errors"
+section = 4
+bloom = "analyze_evaluate"
+question = "An agent gets each step right 95% of the time. About how often does it finish a 20-step task with no error?"
+options = [
+  "About 95% of the time",
+  "About two thirds of the time",
+  "About a third of the time",
+  "About 5% of the time",
+]
+answer = 2
+explanation = "0.95 to the power of 20 is about 0.36: small error rates compound over many steps."
+quote = "completes a 20-step task without any error only about a third of the time"
+
+[[questions]]
+id = "tool-errors"
+section = 4
+bloom = "remember"
+question = "When a tool fails, the error should be returned to the model as a result it can react to, rather than crashing the loop."
+answer = true
+explanation = "Given the error, the model can retry, change its approach or report the problem."
+quote = "Errors from tools should be returned to the model as results it can react to, rather than crashing the loop."
+
+[[questions]]
+id = "riskiest-agent"
+section = 5
+bloom = "analyze_evaluate"
+question = "Which agent carries the most risk from prompt injection?"
+options = [
+  "One that only reads internal files and answers questions",
+  "One that reads untrusted web pages and can also send emails",
+  "One that sends emails only after a person confirms each one",
+  "One limited to 5 steps",
+]
+answer = 1
+explanation = "Untrusted input plus consequential actions lets injected text cause real effects; limiting either side reduces the risk."
+quote = "An agent that can both read untrusted content and take consequential actions is the riskiest combination"

@@ -21,6 +21,7 @@ from alfred.db.models import (
     ImportKind,
     ImportStatus,
     SetFormat,
+    SetOrigin,
     SetStatus,
     SpaceKind,
 )
@@ -93,6 +94,8 @@ class SetSummary(BaseModel):
     error: str | None
     count: int  # questions asked for
     format: SetFormat
+    origin: SetOrigin  # a built-in bank, or written by Claude on request
+    document_ids: list[uuid.UUID]  # what its questions were written from
     questions: int  # questions that passed the checks
     last_score: Score | None  # quizzes
     answered: int  # interview rounds: questions with feedback on at least one answer

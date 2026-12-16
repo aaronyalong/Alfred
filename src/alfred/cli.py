@@ -12,6 +12,7 @@ import uvicorn
 from alfred.api import create_app
 from alfred.config import get_settings
 from alfred.db.session import make_sessions
+from alfred.drills import BankError, load_tracks, sync
 from alfred.evals import ingestion as ingestion_eval
 from alfred.evals import questions as question_labels
 from alfred.ingest import Document, Engine, IngestError, docling_parser, ingest
@@ -64,6 +65,14 @@ def main(argv: list[str] | None = None) -> int:
 
     worker_cmd = commands.add_parser("worker", help="run the jobs queued by the web API")
     worker_cmd.set_defaults(handler=_worker)
+
+    drills_cmd = commands.add_parser(
+        "drills", help="check the built-in notes and question banks, and load them into the app"
+    )
+    drills_cmd.add_argument(
+        "--check", action="store_true", help="only check the files; don't touch the database"
+    )
+    drills_cmd.set_defaults(handler=_drills)
 
     openapi_cmd = commands.add_parser(
         "openapi", help="print the web API's schema; the frontend's types are generated from it"
@@ -172,6 +181,22 @@ def _worker(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         parser.error(f"ALFRED_INGEST_ENGINE must be one of: {', '.join(Engine)}")
     with contextlib.suppress(KeyboardInterrupt):  # Ctrl-C is the normal way to stop it
         Worker(make_sessions(), settings.alfred_upload_dir, engine).run_forever()
+    return 0
+
+
+def _drills(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    try:
+        tracks = load_tracks()
+    except BankError as e:
+        print(f"The question banks have problems:\n{e}", file=sys.stderr)
+        return 1
+    if args.check:
+        count = sum(len(t.questions) for track in tracks for t in track.topics)
+        print(f"{len(tracks)} track(s), {count} questions: all pass the checks")
+        return 0
+    with make_sessions().begin() as session:
+        synced = sync(session, tracks)
+    print(f"Loaded {synced.tracks} track(s): {synced.topics} topics, {synced.questions} questions")
     return 0
 
 

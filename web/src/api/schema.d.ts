@@ -533,6 +533,9 @@ export interface components {
             /** Count */
             count: number;
             format: components["schemas"]["SetFormat"];
+            origin: components["schemas"]["SetOrigin"];
+            /** Document Ids */
+            document_ids: string[];
             /** Questions */
             questions: number;
             last_score: components["schemas"]["Score"] | null;
@@ -574,6 +577,12 @@ export interface components {
             name?: string | null;
         };
         /**
+         * SetOrigin
+         * @description Who wrote a set's questions.
+         * @enum {string}
+         */
+        SetOrigin: "generated" | "bank";
+        /**
          * SetStatus
          * @enum {string}
          */
@@ -593,6 +602,9 @@ export interface components {
             /** Count */
             count: number;
             format: components["schemas"]["SetFormat"];
+            origin: components["schemas"]["SetOrigin"];
+            /** Document Ids */
+            document_ids: string[];
             /** Questions */
             questions: number;
             last_score: components["schemas"]["Score"] | null;
@@ -608,7 +620,7 @@ export interface components {
          * SourceFormat
          * @enum {string}
          */
-        SourceFormat: "pdf" | "pptx" | "docx" | "html";
+        SourceFormat: "pdf" | "pptx" | "docx" | "html" | "markdown";
         /** SourceOut */
         SourceOut: {
             /**
@@ -653,7 +665,7 @@ export interface components {
          * @description What a study space is for. Each kind gets its own pages and question prompts.
          * @enum {string}
          */
-        SpaceKind: "course" | "personal";
+        SpaceKind: "course" | "personal" | "drills";
         /** SpaceSummary */
         SpaceSummary: {
             /**

@@ -18,6 +18,8 @@ const practiceSet: SetDetail = {
   questions: 2,
   last_score: null,
   answered: 0,
+  origin: "generated",
+  document_ids: [],
   created_at: "2026-11-21T10:00:00Z",
   space_id: "c1",
   space_kind: "course",

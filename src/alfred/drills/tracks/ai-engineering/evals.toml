@@ -1,0 +1,125 @@
+# Each question cites a section of evals.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "why-evals"
+section = 1
+bloom = "understand_apply"
+question = "Why run an eval every time the prompt or model changes?"
+options = [
+  "A fix for one example can quietly break others",
+  "Models quietly change their weights between calls",
+  "Running an eval first makes later calls cheaper",
+  "Prompts stop working after a fixed amount of time",
+]
+answer = 0
+explanation = "Looking at one example at a time hides regressions elsewhere; an eval re-checks every case on each change."
+quote = "a change that fixes the example you were looking at can quietly break ten others"
+
+[[questions]]
+id = "real-examples"
+section = 1
+bloom = "analyze_evaluate"
+question = "You can build an eval from 40 real user questions, including past failures, or from 5,000 generated questions. Which makes the better core of the eval set?"
+options = [
+  "The 5,000 generated ones, for statistical power",
+  "Neither: evals should only use public benchmarks",
+  "The 40 real ones: they reflect real traffic",
+  "Whichever of the two is cheaper to score",
+]
+answer = 2
+explanation = "Real questions and known failures test what users actually ask; generated ones can miss the hard cases entirely."
+quote = "A few dozen well-chosen examples that reflect real traffic are more useful than thousands of synthetic ones that do not."
+
+[[questions]]
+id = "code-check-limits"
+section = 2
+bloom = "understand_apply"
+question = "Which of these is a poor fit for a check in code?"
+options = [
+  "Whether the output is valid JSON",
+  "Whether a quote appears in the source",
+  "Whether an answer matches a known value",
+  "Whether a summary is faithful",
+]
+answer = 3
+explanation = "Format and verifiable facts suit code checks; faithfulness and clarity need a person or a model to read the output."
+quote = "They cannot judge qualities such as whether an explanation is clear or a summary is faithful"
+
+[[questions]]
+id = "judge-bias"
+section = 3
+bloom = "remember"
+question = "Which of these is a known bias of LLM judges?"
+options = [
+  "Preferring shorter answers",
+  "Preferring longer answers",
+  "Refusing to grade code",
+  "Always giving the middle score",
+]
+answer = 1
+explanation = "Judges tend to rate longer answers higher, prefer the first option shown, and favor their own model family."
+quote = "judges can prefer longer answers, prefer the first of two options shown, or favor outputs from their own model family"
+
+[[questions]]
+id = "kappa"
+section = 3
+bloom = "understand_apply"
+question = "What does Cohen's kappa measure when you validate an LLM judge?"
+options = [
+  "How fast the judge runs compared with a person",
+  "How long the judge's explanations tend to be",
+  "Agreement with human labels beyond chance",
+  "The judge's accuracy on public benchmarks",
+]
+answer = 2
+explanation = "Raw agreement can be high by chance when most outputs pass; kappa corrects for that."
+quote = "which measures agreement beyond what chance would produce"
+
+[[questions]]
+id = "pass-fail"
+section = 3
+bloom = "remember"
+question = "Asking a judge for specific pass or fail criteria tends to give more consistent judgments than asking for a score from 1 to 10."
+answer = true
+explanation = "A concrete criterion is easier to apply the same way each time than a point on a wide scale."
+quote = "Asking for specific pass or fail criteria tends to give more consistent judgments than a score from 1 to 10."
+
+[[questions]]
+id = "offline-online"
+section = 4
+bloom = "understand_apply"
+question = "Offline evals make online signals such as user retries unnecessary, since both answer the same question."
+answer = false
+explanation = "Offline evals catch regressions before release; online signals show whether real users are better off, including on untested inputs."
+quote = "The two answer different questions."
+
+[[questions]]
+id = "small-set-noise"
+section = 5
+bloom = "analyze_evaluate"
+question = "A prompt change raises your eval score from 80% to 85% on 20 examples. What is the right reading?"
+options = [
+  "A clear improvement: ship the change",
+  "Probably noise: it is one changed answer",
+  "The eval is broken, since scores shouldn't move",
+  "The model provider must have updated the model",
+]
+answer = 1
+explanation = "On 20 examples each answer is worth five points, so a five-point gain can be a single lucky answer."
+quote = "on 20 examples, one changed answer moves the score by five points"
+
+[[questions]]
+id = "held-out"
+section = 5
+bloom = "understand_apply"
+question = "Why keep a held-out set that isn't used while tuning prompts?"
+options = [
+  "It shows whether a gain carries over",
+  "It makes every eval run noticeably faster",
+  "LLM judges can't grade the tuning set",
+  "It keeps examples aside for fine-tuning later",
+]
+answer = 0
+explanation = "Prompts tuned repeatedly on the same examples can overfit them; a set kept aside shows whether the gain is real."
+quote = "Keeping a held-out set that is not used while tuning shows whether a gain carries over."

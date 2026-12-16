@@ -4,12 +4,20 @@ import { LogoMark } from "./components/Logo";
 import { AboutYouPage } from "./pages/AboutYouPage";
 import { CoursePage } from "./pages/CoursePage";
 import { CoursesPage } from "./pages/CoursesPage";
+import { DrillsPage } from "./pages/DrillsPage";
 import { NewSetPage } from "./pages/NewSetPage";
 import { SetPage } from "./pages/SetPage";
+import { TrackPage } from "./pages/TrackPage";
 
 export function App() {
   const { pathname } = useLocation();
-  const inAboutYou = pathname.startsWith("/about-you");
+  // Courses covers the home page and every course's pages.
+  const section = pathname.startsWith("/about-you")
+    ? "about-you"
+    : pathname.startsWith("/drills")
+      ? "drills"
+      : "courses";
+  const current = (name: typeof section) => (section === name ? "page" : undefined);
   return (
     <>
       <header className="header">
@@ -19,15 +27,13 @@ export function App() {
             alfred
           </Link>
           <nav aria-label="Main" className="nav">
-            {/* Courses covers the home page and every course's pages. */}
-            <Link to="/" className="nav-link" aria-current={inAboutYou ? undefined : "page"}>
+            <Link to="/" className="nav-link" aria-current={current("courses")}>
               Courses
             </Link>
-            <Link
-              to="/about-you"
-              className="nav-link"
-              aria-current={inAboutYou ? "page" : undefined}
-            >
+            <Link to="/drills" className="nav-link" aria-current={current("drills")}>
+              Drills
+            </Link>
+            <Link to="/about-you" className="nav-link" aria-current={current("about-you")}>
               About you
             </Link>
           </nav>
@@ -38,6 +44,8 @@ export function App() {
           <Route path="/" element={<CoursesPage />} />
           <Route path="/courses/:courseId" element={<CoursePage />} />
           <Route path="/courses/:courseId/new" element={<NewSetPage />} />
+          <Route path="/drills" element={<DrillsPage />} />
+          <Route path="/drills/:trackId" element={<TrackPage />} />
           <Route path="/about-you" element={<AboutYouPage />} />
           <Route path="/sets/:setId" element={<SetPage />} />
           <Route path="*" element={<p className="muted">This page doesn't exist.</p>} />

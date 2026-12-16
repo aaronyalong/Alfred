@@ -1,0 +1,4 @@
+# Concepts an AI engineer is expected to explain in an interview. Topics are listed in the
+# order they appear in the app.
+name = "AI engineering"
+topics = ["prompting", "embeddings", "rag", "evals", "agents"]

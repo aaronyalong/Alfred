@@ -1,0 +1,125 @@
+# Each question cites a section of embeddings.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "meaning-not-words"
+section = 1
+bloom = "understand_apply"
+question = "A search for \"car won't start\" returns a passage about \"engine failure\", though they share no words. Why can vector search find it when keyword search would not?"
+options = [
+  "Embeddings capture meaning rather than exact words",
+  "Vector search expands every query with synonyms from a dictionary",
+  "The passage was stored twice in the index",
+  "Keyword search ignores nouns",
+]
+answer = 0
+explanation = "Texts with similar meanings get nearby vectors, so a match doesn't depend on shared words."
+quote = "Embeddings capture meaning rather than exact words."
+
+[[questions]]
+id = "cosine-dot"
+section = 2
+bloom = "remember"
+question = "When do cosine similarity and the dot product give the same ranking?"
+options = [
+  "Always",
+  "When the vectors are normalized to length 1",
+  "Only for vectors with fewer than 100 dimensions",
+  "Never: they measure different things",
+]
+answer = 1
+explanation = "For vectors of length 1, the dot product equals the cosine of the angle between them."
+quote = "When vectors are normalized to length 1, the two give the same ranking."
+
+[[questions]]
+id = "fixed-threshold"
+section = 2
+bloom = "analyze_evaluate"
+question = "A relevance threshold of 0.8 worked well with one embedding model. The team switches models and keeps the threshold. What is the risk?"
+options = [
+  "None: similarity scores are standardized across models",
+  "The new model will be slower to search at that threshold",
+  "0.8 may mean something else for the new model",
+  "The new model can't produce scores above 0.5 at all",
+]
+answer = 2
+explanation = "Scores are relative to the model that produced them, so a threshold has to be tuned on real data for each model."
+quote = "A score of 0.8 means different things for different embedding models"
+
+[[questions]]
+id = "ann-tradeoff"
+section = 3
+bloom = "understand_apply"
+question = "What does an approximate nearest neighbor index give up to gain speed?"
+options = [
+  "Storage: it keeps several copies of every vector",
+  "The ability to add new vectors after it is built",
+  "Support for cosine similarity between vectors",
+  "Recall: it can miss some true nearest neighbors",
+]
+answer = 3
+explanation = "ANN indexes check only part of the collection, so they are fast but may miss some true neighbors."
+quote = "The trade-off is recall for speed: an ANN index can miss some true neighbors."
+
+[[questions]]
+id = "bm25-weighting"
+section = 5
+bloom = "remember"
+question = "Keyword search such as BM25 ranks documents by matching terms. What weights those terms?"
+options = [
+  "Their position in the document",
+  "Their embedding similarity to the query",
+  "How rare each term is",
+  "How often users have searched for them",
+]
+answer = 2
+explanation = "Rare terms say more about a document than common ones, so BM25 weights matches on them more."
+quote = "ranks documents by matching terms, weighted by how rare each term is"
+
+[[questions]]
+id = "part-numbers"
+section = 5
+bloom = "analyze_evaluate"
+question = "Users search a parts catalog for exact part numbers like XR-2271-B, and vector-only search often misses them. What fixes this best?"
+options = [
+  "Switch to a larger, more accurate embedding model",
+  "Add keyword search like BM25 and merge the results",
+  "Lower the similarity threshold so more results pass",
+  "Use vectors with more dimensions for finer detail",
+]
+answer = 1
+explanation = "Keyword search is strong at exact strings like codes and names, which embeddings can blur; hybrid search keeps both strengths."
+quote = "It is strong at exact matches: product codes, error messages, names and rare technical terms that an embedding may blur."
+
+[[questions]]
+id = "switching-models"
+section = 4
+bloom = "understand_apply"
+question = "After switching embedding models, new queries can be matched against the vectors already stored from the old model."
+answer = false
+explanation = "Each model has its own vector space, so every stored document must be embedded again with the new model."
+quote = "Vectors from different embedding models are not comparable."
+
+[[questions]]
+id = "hybrid-beats"
+section = 5
+bloom = "remember"
+question = "Hybrid search often beats either keyword or vector search alone, because each catches what the other misses."
+answer = true
+explanation = "Vector search finds matches by meaning and keyword search finds exact terms; merging the two covers both kinds of query."
+quote = "It often beats either method alone, because each catches what the other misses."
+
+[[questions]]
+id = "own-benchmark"
+section = 4
+bloom = "understand_apply"
+question = "Why do many teams compare embedding models on their own queries instead of picking the top of a public benchmark?"
+options = [
+  "Public benchmarks may not reflect their domain",
+  "Public benchmarks only measure speed",
+  "Embedding models can't be compared any other way",
+  "Their own queries are always shorter",
+]
+answer = 0
+explanation = "A model that leads on general benchmarks can do worse on a specific domain's language and queries."
+quote = "since public benchmarks may not reflect their domain"

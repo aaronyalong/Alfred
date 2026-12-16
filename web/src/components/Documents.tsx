@@ -9,7 +9,13 @@ import { UploadIcon } from "./icons";
 import { Loading, Pill } from "./Status";
 
 const ACCEPTED = ".pdf,.pptx,.docx,.html,.htm";
-const BADGES: Record<string, string> = { pdf: "PDF", pptx: "PPTX", docx: "DOCX", html: "WEB" };
+const BADGES: Record<string, string> = {
+  pdf: "PDF",
+  pptx: "PPTX",
+  docx: "DOCX",
+  html: "WEB",
+  markdown: "NOTES",
+};
 
 export function UploadZone({
   spaceId,
@@ -199,7 +205,14 @@ function DocumentPill({ document }: { document: DocumentOut }) {
   }
 }
 
-function Preview({ document }: { document: DocumentOut }) {
+/** A document's text, one page, slide or section at a time. */
+export function Preview({
+  document,
+  label = "Extracted text",
+}: {
+  document: DocumentOut;
+  label?: string;
+}) {
   const pages = useDocumentPages(document.id);
   const [index, setIndex] = useState(0);
 
@@ -218,7 +231,9 @@ function Preview({ document }: { document: DocumentOut }) {
   return (
     <div className="card preview">
       <div className="row">
-        <span className="list-title">Extracted text · {document.name}</span>
+        <span className="list-title">
+          {label} · {document.name}
+        </span>
         <span className="list-side">
           <button
             type="button"

@@ -32,10 +32,11 @@ services:
       timeout: 2s
       retries: 15
 
-  # Creates or updates the tables, then exits. The API and the worker wait for it.
+  # Creates or updates the tables and loads the built-in question banks, then exits. The API
+  # and the worker wait for it.
   migrate:
     <<: *app
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && alfred drills"]
     depends_on:
       db:
         condition: service_healthy

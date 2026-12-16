@@ -4,6 +4,51 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-15: Drills: built-in notes and question banks, with new questions on request
+
+Interview prep for concepts (slice 1 of Phase 7) starts with an AI engineering track: five
+topics (prompting, embeddings, RAG, evals, agents), each with notes and a bank of 9
+questions.
+
+**The banks are written ahead of time, not at runtime.** Concept questions aren't about the
+user's material, so they don't need to be generated while the app runs. They were written
+in a Claude Code session and committed as files, so practicing them costs nothing in API
+credit. The API is still used where it must be: grading typed answers, questions from your
+own material, and new drill questions when asked for.
+
+**Every topic has notes, and the questions cite them.** The plan for drills needed an
+independent verifier, because questions from general knowledge have no page to cite.
+Writing short notes per topic removes that need: the notes are a Document (one section per
+heading), every bank question quotes a section exactly and passes the same code checks as
+generated questions, and "new questions from Claude" is the course flow run over the notes.
+The notes double as study material in the app.
+
+**Format:** `alfred/drills/tracks/<track>/`: `track.toml` (name, topic order), and per
+topic `<topic>.md` (notes) and `<topic>.toml` (questions: id, section, quote, answer,
+explanation, Bloom band). A question's section is also its topic. `alfred drills` checks
+the files and syncs them into the database; Docker runs it after the migrations. Rows get
+ids derived from the track, topic and question ids, so reloading an edited bank updates
+questions in place and keeps attempts. A question removed from a bank is deleted with its
+answers. Drill spaces (kind `drills`) can't be uploaded to, imported into or deleted
+through the API. Practice sets have an `origin`: `bank` or `generated`.
+
+**A tell in the first draft:** in 23 of 35 multiple-choice questions the right answer was
+the longest option, so "pick the longest" would have scored 66%. Careful right answers
+grow qualifiers that wrong ones don't. The options were rewritten to 1 of 35, and a test
+now fails if a track goes above a third (chance is a quarter).
+
+**The toggle:** a track's page chooses where questions come from: the question bank (free,
+the default) or new from Claude (API credit). The choice is remembered. Measured: 10 new
+questions from the RAG notes on Opus took 30 s and cost $0.075, and all 10 passed the
+checks. But they overlap the bank: five short sections hold only so many facts, so new
+questions mostly re-test the same ones in new wording. Useful once the bank's wording is
+memorized; richer notes, or showing the model the bank to avoid, would make them newer.
+
+**Not checked yet:** the notes' content by a second reader. Every quote is checked by
+code, but whether the notes are right is only as good as their writing.
+
+---
+
 ## 2026-12-15: Feedback on Haiku, rounds you can retake, plain API errors
 
 The goal is daily practice that costs little: Opus writes the questions, a cheaper model

@@ -32,6 +32,9 @@ class SpaceKind(StrEnum):
 
     COURSE = "course"  # course files: slides, PDFs, notes
     PERSONAL = "personal"  # "About you": a resume and project write-ups, for interviews
+    # Interview prep topics (AI engineering, system design, ...). Built in, not uploaded: notes
+    # and question banks written in alfred/drills/tracks, loaded by `alfred drills`.
+    DRILLS = "drills"
 
 
 class DocumentStatus(StrEnum):
@@ -53,6 +56,13 @@ class SetFormat(StrEnum):
     MULTIPLE_CHOICE = "multiple_choice"
     TRUE_FALSE = "true_false"
     INTERVIEW = "interview"  # open questions about the candidate's own work
+
+
+class SetOrigin(StrEnum):
+    """Who wrote a set's questions."""
+
+    GENERATED = "generated"  # Claude, through the API, when the set was asked for
+    BANK = "bank"  # a built-in question bank: written and checked ahead of time, free to use
 
 
 class FeedbackStatus(StrEnum):
@@ -221,6 +231,9 @@ class PracticeSet(Base):
     error: Mapped[str | None] = mapped_column(Text)
     count: Mapped[int]  # questions asked for; fewer may pass the checks
     format: Mapped[SetFormat] = mapped_column(_status(SetFormat))
+    origin: Mapped[SetOrigin] = mapped_column(
+        _status(SetOrigin), default=SetOrigin.GENERATED, server_default=SetOrigin.GENERATED.value
+    )
     cost_usd: Mapped[float | None]
     created_at: Mapped[datetime] = mapped_column(default=now)
 

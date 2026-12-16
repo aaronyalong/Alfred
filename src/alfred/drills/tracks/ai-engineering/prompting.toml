@@ -1,0 +1,125 @@
+# Each question cites a section of prompting.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "few-shot-copying"
+section = 2
+bloom = "understand_apply"
+question = "Every example in a few-shot prompt is exactly three sentences long. What is the likely effect on the model's outputs?"
+options = [
+  "They tend to match the examples' length",
+  "They ignore length: examples teach only the format",
+  "They get longer, since examples use up the token budget",
+  "The model refuses inputs unlike the examples",
+]
+answer = 0
+explanation = "Models copy the surface features of few-shot examples, including their length, so uniform examples push outputs toward the same length."
+quote = "the model tends to copy their surface features, such as length, wording or the order of fields"
+
+[[questions]]
+id = "few-shot-variety"
+section = 2
+bloom = "understand_apply"
+question = "How should few-shot examples be chosen?"
+options = [
+  "As similar as possible, so the format is unambiguous",
+  "Varied the way real inputs vary",
+  "Taken from the model's own earlier outputs, for consistency",
+  "As long as possible, to give the model more context",
+]
+answer = 1
+explanation = "Varied examples teach the general pattern; near-identical ones teach the model to reproduce one instance."
+quote = "Use examples that vary in the ways real inputs vary, so the model learns the pattern rather than one instance."
+
+[[questions]]
+id = "separate-content"
+section = 1
+bloom = "understand_apply"
+question = "Why separate retrieved documents from the instructions with clear markers, such as XML-style tags?"
+options = [
+  "It lowers the number of input tokens the model reads",
+  "It is required for documents longer than one page",
+  "It helps the model tell instructions from content",
+  "It makes the model return valid JSON every time",
+]
+answer = 2
+explanation = "Clear separation lets the model distinguish what it is asked to do from the material it is working on, which also limits instructions hidden in that material."
+quote = "Clear separation helps the model tell instructions apart from content"
+
+[[questions]]
+id = "reasoning-for-classification"
+section = 3
+bloom = "analyze_evaluate"
+question = "Your app sorts support tickets into five categories, and latency matters. Should you add step-by-step reasoning to the prompt?"
+options = [
+  "Yes: step-by-step reasoning improves accuracy on any task",
+  "Yes: reasoning makes each call cheaper to run",
+  "No: models can't reason about classification at all",
+  "Probably not: it adds latency without helping",
+]
+answer = 3
+explanation = "Reasoning helps on multi-step problems. A simple classification gains little from it and pays in extra output tokens and time."
+quote = "For simple lookups or classification, extra reasoning adds latency without improving the answer."
+
+[[questions]]
+id = "output-tokens-cost"
+section = 3
+bloom = "remember"
+question = "Output tokens are generally slower and more expensive than input tokens, so visible reasoning adds cost."
+answer = true
+explanation = "Reasoning is generated as output, and output tokens cost more and take longer to produce than input tokens."
+quote = "Reasoning costs output tokens, and output tokens are slower and more expensive than input tokens."
+
+[[questions]]
+id = "structured-guarantee"
+section = 4
+bloom = "understand_apply"
+question = "What does a structured output feature guarantee that asking for JSON in the prompt does not?"
+options = [
+  "That every response parses with the required fields",
+  "That every value in the response is correct",
+  "That responses are shorter and cheaper to produce",
+  "That the model never refuses a request",
+]
+answer = 0
+explanation = "Constraining generation to a schema guarantees the shape of the output; a prompt alone only makes it likely."
+quote = "Structured output features constrain generation to a supplied JSON schema, so every response parses and has the required fields."
+
+[[questions]]
+id = "schema-not-truth"
+section = 4
+bloom = "understand_apply"
+question = "If a response matches the JSON schema exactly, its values can be trusted without further checks."
+answer = false
+explanation = "A schema guarantees structure, not truth. Values still need checks in code where possible, such as that an ID exists."
+quote = "A response can match the schema perfectly and still contain a wrong value"
+
+[[questions]]
+id = "injection-why"
+section = 5
+bloom = "understand_apply"
+question = "Why can't careful wording in the prompt fully prevent prompt injection?"
+options = [
+  "Models give system prompts less weight than user text",
+  "The model sees instructions and data as one stream",
+  "Injected text is usually hidden from the application",
+  "Prompts have a maximum length that injections exceed",
+]
+answer = 1
+explanation = "There is no hard boundary between instructions and data inside the model's input, so defenses have to limit what a successful injection can do."
+quote = "Because the model sees instructions and data as one stream of text, no prompt wording fully prevents it."
+
+[[questions]]
+id = "injection-defense"
+section = 5
+bloom = "analyze_evaluate"
+question = "An email assistant can read the inbox and send emails. Which defense best limits the damage if an email contains injected instructions?"
+options = [
+  "Telling the model in the system prompt to ignore instructions in emails",
+  "Using a larger model",
+  "Requiring the user to confirm before any email is sent",
+  "Asking for the reply as JSON",
+]
+answer = 2
+explanation = "Confirmation before an action with side effects limits what an injection can do even when it succeeds; prompt wording only makes success less likely."
+quote = "require confirmation before actions with side effects"

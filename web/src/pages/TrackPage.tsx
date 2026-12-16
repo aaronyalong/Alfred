@@ -1,0 +1,175 @@
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+import { useCreateSet, useSpace } from "../api/hooks";
+import { AlfredSays } from "../components/Alfred";
+import { Preview } from "../components/Documents";
+import { SetList } from "../components/Sets";
+import { ErrorNote, Loading } from "../components/Status";
+import {
+  NEW_QUESTIONS,
+  NEW_SET_COST,
+  type QuestionSource,
+  type TopicRow,
+  describeTopic,
+  topicRows,
+  trackLine,
+} from "../drills";
+import { plural } from "../quiz";
+
+const SOURCE_KEY = "alfred.questionSource";
+
+/** The bank by default, so nothing spends credit unless asked; the choice is remembered. */
+function useQuestionSource(): [QuestionSource, (source: QuestionSource) => void] {
+  const [source, setSource] = useState<QuestionSource>(() =>
+    localStorage.getItem(SOURCE_KEY) === "claude" ? "claude" : "bank",
+  );
+  return [
+    source,
+    (next) => {
+      localStorage.setItem(SOURCE_KEY, next);
+      setSource(next);
+    },
+  ];
+}
+
+/** A drill track: its topics, each practiced from the bank or with new questions from Claude. */
+export function TrackPage() {
+  const { trackId = "" } = useParams();
+  const track = useSpace(trackId);
+  const [source, setSource] = useQuestionSource();
+  const [reading, setReading] = useState<string | null>(null);
+
+  if (!track.data) return <Loading error={track.error} />;
+  const rows = topicRows(track.data);
+  const banked = rows.reduce((sum, row) => sum + (row.bank?.questions ?? 0), 0);
+  const written = track.data.sets.filter((s) => s.origin === "generated");
+  const notes = rows.find((row) => row.notes.id === reading)?.notes;
+
+  return (
+    <div className="stack">
+      <div>
+        <nav aria-label="Breadcrumb" className="breadcrumb">
+          <Link to="/drills">Drills</Link> / {track.data.name}
+        </nav>
+        <h1>{track.data.name}</h1>
+        <p className="subtitle">
+          {plural(rows.length, "topic")} · {plural(banked, "question")} in the bank
+        </p>
+      </div>
+
+      <AlfredSays tone="lit">
+        <p className="alfred-line">{trackLine(track.data, source)}</p>
+      </AlfredSays>
+
+      <fieldset className="field">
+        <legend>Questions from</legend>
+        <div className="choices">
+          <button
+            type="button"
+            className="choice"
+            aria-pressed={source === "bank"}
+            onClick={() => setSource("bank")}
+          >
+            <span className="choice-label">The question bank</span>
+            <span className="choice-sub">Free · checked ahead of time</span>
+          </button>
+          <button
+            type="button"
+            className="choice"
+            aria-pressed={source === "claude"}
+            onClick={() => setSource("claude")}
+          >
+            <span className="choice-label">New from Claude</span>
+            <span className="choice-sub">API credit · {NEW_SET_COST} per set</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <section className="stack-tight">
+        <h2>Topics</h2>
+        <div className="card list">
+          {rows.map((row) => (
+            <TopicLine
+              key={row.notes.id}
+              trackId={trackId}
+              row={row}
+              source={source}
+              reading={row.notes.id === reading}
+              onToggleNotes={() => setReading(row.notes.id === reading ? null : row.notes.id)}
+            />
+          ))}
+        </div>
+        {notes && <Preview document={notes} label="Notes" />}
+      </section>
+
+      <section className="stack-tight">
+        <h2>Written by Claude</h2>
+        <SetList
+          sets={written}
+          empty="None yet. Choose New from Claude above to have fresh questions written."
+        />
+      </section>
+    </div>
+  );
+}
+
+function TopicLine({
+  trackId,
+  row,
+  source,
+  reading,
+  onToggleNotes,
+}: {
+  trackId: string;
+  row: TopicRow;
+  source: QuestionSource;
+  reading: boolean;
+  onToggleNotes: () => void;
+}) {
+  const create = useCreateSet(trackId);
+  const navigate = useNavigate();
+
+  function writeNew() {
+    create.mutate(
+      { document_ids: [row.notes.id], count: NEW_QUESTIONS, format: "mixed" },
+      { onSuccess: (set) => navigate(`/sets/${set.id}`) },
+    );
+  }
+
+  return (
+    <div className="list-row">
+      <div className="list-main">
+        <span className="list-title">{row.notes.name}</span>
+        <span className="small muted mono">{describeTopic(row)}</span>
+        <ErrorNote error={create.error} />
+      </div>
+      <div className="list-side">
+        <button
+          type="button"
+          className="button button-small"
+          aria-expanded={reading}
+          onClick={onToggleNotes}
+        >
+          {reading ? "Hide notes" : "Notes"}
+        </button>
+        {source === "claude" ? (
+          <button
+            type="button"
+            className="button button-primary button-small"
+            disabled={create.isPending}
+            onClick={writeNew}
+          >
+            {create.isPending ? "Asking Claude…" : `Write ${NEW_QUESTIONS} new`}
+          </button>
+        ) : (
+          row.bank && (
+            <Link to={`/sets/${row.bank.id}`} className="button button-primary button-small">
+              Practice
+            </Link>
+          )
+        )}
+      </div>
+    </div>
+  );
+}

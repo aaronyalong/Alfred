@@ -43,6 +43,8 @@ const round: SetDetail = {
   questions: 2,
   last_score: null,
   answered: 0,
+  origin: "generated",
+  document_ids: [],
   created_at: "2026-12-15T10:00:00Z",
   space_id: "p1",
   space_kind: "personal",

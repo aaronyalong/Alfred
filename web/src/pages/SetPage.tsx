@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import type { AttemptOut, Given, Question, SetDetail } from "../api/client";
 import { isPending, useFlagQuestion, usePracticeSet, useSubmitAttempt } from "../api/hooks";
 import { scoreRemark } from "../alfred";
-import { spacePath } from "../paths";
+import { newSetPath, spacePath } from "../paths";
 import { InterviewRound } from "./InterviewRound";
 import { AlfredCore, AlfredSays } from "../components/Alfred";
 import { CheckIcon, CrossIcon, FlagIcon, PendingIcon, SpinnerIcon } from "../components/icons";
@@ -74,10 +74,7 @@ function Failed({ set }: { set: SetDetail }) {
         {set.error ?? "No questions were written."}
       </p>
       <div className="row" style={{ justifyContent: "flex-start" }}>
-        <Link
-          to={`${spacePath(set.space_kind, set.space_id)}/new`}
-          className="button button-primary"
-        >
+        <Link to={newSetPath(set.space_kind, set.space_id)} className="button button-primary">
           Try again
         </Link>
         <Link to={spacePath(set.space_kind, set.space_id)}>Back to {set.space_name}</Link>
@@ -260,10 +257,7 @@ function Results({
             <button type="button" className="button" onClick={onRetake}>
               Take it again
             </button>
-            <Link
-              to={`${spacePath(set.space_kind, set.space_id)}/new`}
-              className="button button-primary"
-            >
+            <Link to={newSetPath(set.space_kind, set.space_id)} className="button button-primary">
               New practice set
             </Link>
           </div>

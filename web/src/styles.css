@@ -446,6 +446,12 @@ a.list-row:hover {
   color: var(--brand);
 }
 
+.doc-badge.markdown {
+  background: rgba(255, 214, 120, 0.12);
+  color: var(--wait);
+  font-size: 9px;
+}
+
 .import-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

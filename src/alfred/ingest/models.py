@@ -15,6 +15,7 @@ class SourceFormat(StrEnum):
     PPTX = "pptx"
     DOCX = "docx"
     HTML = "html"  # a web page, saved or fetched
+    MARKDOWN = "markdown"  # built-in notes (alfred/drills), never uploaded
 
 
 class Unit(StrEnum):

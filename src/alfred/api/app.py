@@ -180,6 +180,8 @@ def list_spaces(db: Db, kind: SpaceKind | None = None) -> list[SpaceSummary]:
 
 @router.post("/spaces", status_code=status.HTTP_201_CREATED)
 def create_space(body: SpaceIn, db: Db) -> SpaceSummary:
+    if body.kind is SpaceKind.DRILLS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _BUILT_IN)
     space = Space(kind=body.kind, name=body.name)
     db.add(space)
     db.commit()
@@ -215,6 +217,7 @@ def get_space(space_id: uuid.UUID, db: Db) -> SpaceDetail:
 def delete_space(space_id: uuid.UUID, db: Db, request: Request) -> None:
     """Deletes the space with its documents, practice sets and attempts."""
     space = _get(db, Space, space_id)
+    _refuse_built_in(space)
     document_ids = [d.id for d in space.documents]
     db.delete(space)
     db.commit()
@@ -229,6 +232,7 @@ def delete_space(space_id: uuid.UUID, db: Db, request: Request) -> None:
 def upload_document(space_id: uuid.UUID, file: UploadFile, db: Db, request: Request) -> DocumentOut:
     """Stores the file and queues it for parsing. Poll the space to follow its status."""
     space = _get(db, Space, space_id)
+    _refuse_built_in(space)
     record = DocumentRecord(space=space, name=uploads.safe_name(file.filename))
     db.add(record)
     db.flush()  # assigns the id that names the upload's folder
@@ -287,6 +291,7 @@ def create_import(space_id: uuid.UUID, body: ImportIn, db: Db) -> ImportOut:
     """Queues fetching a website or a GitHub account. What it finds becomes documents, read
     like uploads. Poll the space to follow its status."""
     space = _get(db, Space, space_id)
+    _refuse_built_in(space)
     record = ImportRecord(space_id=space.id, kind=body.kind, source=body.source)
     db.add(record)
     db.flush()
@@ -310,12 +315,12 @@ def create_set(space_id: uuid.UUID, body: SetIn, db: Db) -> SetSummary:
         )
     if waiting := [d.name for d in documents if d.status is not DocumentStatus.READY]:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Not ready yet: {', '.join(waiting)}")
-    # "About you" is practiced as interviews, courses as quizzes.
+    # "About you" is practiced as interviews, courses and drills as quizzes.
     interview = body.format is SetFormat.INTERVIEW
     if interview != (space.kind is SpaceKind.PERSONAL):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Interview rounds are for About you; courses use quiz formats.",
+            "Interview rounds are for About you; courses and drills use quiz formats.",
         )
 
     rounds = sum(s.format is SetFormat.INTERVIEW for s in space.sets)
@@ -447,6 +452,15 @@ def flag_question(question_id: uuid.UUID, body: FlagIn, db: Db) -> None:
 # --- Helpers ---------------------------------------------------------------------------------
 
 
+_BUILT_IN = "Drills are built in: their notes and question banks come with Alfred."
+
+
+def _refuse_built_in(space: Space) -> None:
+    """Drill spaces are loaded from alfred/drills, so they can't be changed or deleted here."""
+    if space.kind is SpaceKind.DRILLS:
+        raise HTTPException(status.HTTP_409_CONFLICT, _BUILT_IN)
+
+
 def _get[T](db: Session, model: type[T], record_id: uuid.UUID) -> T:
     record = db.get(model, record_id)
     if record is None:
@@ -529,6 +543,8 @@ def _set_summary(record: PracticeSet, questions: int, answered: int) -> dict[str
         "error": record.error,
         "count": record.count,
         "format": record.format,
+        "origin": record.origin,
+        "document_ids": [d.id for d in record.documents],
         "questions": questions,
         "last_score": Score(correct=last.correct, total=last.total) if last else None,
         "answered": answered,

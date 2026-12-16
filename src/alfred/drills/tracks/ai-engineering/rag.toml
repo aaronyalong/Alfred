@@ -1,0 +1,125 @@
+# Each question cites a section of rag.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "benefits"
+section = 1
+bloom = "understand_apply"
+question = "Which of these is NOT a benefit of RAG over relying on what the model learned in training?"
+options = [
+  "Answers can use private or recent information",
+  "Answers can cite their sources",
+  "The collection can be updated without retraining",
+  "The model no longer needs a context window",
+]
+answer = 3
+explanation = "Retrieved passages are put into the prompt, so RAG depends on the context window rather than removing the need for it."
+quote = "answers can use private or recent information the model never saw, they can cite their sources, and the collection can be updated without retraining"
+
+[[questions]]
+id = "skip-retrieval"
+section = 1
+bloom = "analyze_evaluate"
+question = "A team's whole knowledge base is 30 pages and fits comfortably in the model's context window. What is often the simplest good design?"
+options = [
+  "Build a vector index anyway: retrieval is always needed",
+  "Put the whole knowledge base in the prompt",
+  "Fine-tune the model on the 30 pages instead",
+  "Split it into one-sentence chunks and embed them",
+]
+answer = 1
+explanation = "Retrieval exists to pick a few passages from a collection too large to send; if everything fits, sending everything avoids retrieval misses."
+quote = "When the whole collection fits comfortably in the model's context window, it can be simpler to skip retrieval and include everything."
+
+[[questions]]
+id = "small-chunks"
+section = 2
+bloom = "understand_apply"
+question = "What is the main downside of very small chunks?"
+options = [
+  "They match queries too loosely to be useful",
+  "They can't be embedded by most models",
+  "They can lose the surrounding context",
+  "They make every prompt much longer",
+]
+answer = 2
+explanation = "A small chunk matches precisely, but the sentences around it, which may hold the meaning, are left behind."
+quote = "small chunks match a query precisely but can lose the surrounding context"
+
+[[questions]]
+id = "structural-splits"
+section = 2
+bloom = "understand_apply"
+question = "Why does splitting along headings and paragraphs usually beat cutting every fixed number of characters?"
+options = [
+  "Fixed-size cuts can split a sentence or table in half",
+  "Headings make every chunk smaller and faster to embed",
+  "Fixed-size chunks can't overlap with their neighbors",
+  "Embedding models reject text that has no headings",
+]
+answer = 0
+explanation = "Cutting at a character count ignores the text's structure, so a sentence or table can be broken across two chunks."
+quote = "which can split a sentence or a table in half"
+
+[[questions]]
+id = "cross-encoder"
+section = 3
+bloom = "understand_apply"
+question = "Why does a cross-encoder reranker judge relevance better than comparing two embeddings?"
+options = [
+  "It uses vectors with more dimensions",
+  "It reads the query and each passage together",
+  "It searches the whole collection instead of a few candidates",
+  "It ignores rare words",
+]
+answer = 1
+explanation = "Embeddings are computed for query and passage separately; a cross-encoder sees both at once, so it can weigh how they relate."
+quote = "reads the query and each passage together, so it judges relevance better than comparing two separately computed embeddings"
+
+[[questions]]
+id = "low-recall"
+section = 3
+bloom = "analyze_evaluate"
+question = "Your RAG app answers a question wrongly, and retrieval recall at 10 is low for that question. Where should you look first?"
+options = [
+  "The wording of the prompt that asks for the answer",
+  "The format the model uses to write its citations",
+  "Retrieval: the right passage never reached it",
+  "The maximum output length the model is allowed",
+]
+answer = 2
+explanation = "With low recall the answer's passage likely never reached the prompt, so no change to generation can fix it."
+quote = "if the right passage is not retrieved, the model cannot use it"
+
+[[questions]]
+id = "no-answer"
+section = 4
+bloom = "remember"
+question = "What should a grounded RAG prompt tell the model to do when the passages don't contain the answer?"
+options = [
+  "Answer from its training data instead",
+  "Return the most similar passage",
+  "Ask for more passages in JSON",
+  "Say so rather than guess",
+]
+answer = 3
+explanation = "Saying the answer isn't there keeps answers checkable; a guess looks the same as a grounded answer."
+quote = "usually to say so rather than guess"
+
+[[questions]]
+id = "quote-check"
+section = 4
+bloom = "understand_apply"
+question = "Checking in code that a quoted span really appears in the cited passage can catch a model citing a passage that doesn't support its claim."
+answer = true
+explanation = "A string check is cheap and exact, and it fails when the cited passage doesn't contain what the model quoted."
+quote = "which catches a model citing a passage that does not support its claim"
+
+[[questions]]
+id = "aggregate-questions"
+section = 5
+bloom = "analyze_evaluate"
+question = "Questions like \"how many contracts mention a penalty clause?\" suit standard top-k RAG well, because the top few passages contain the count."
+answer = false
+explanation = "Counting needs every relevant passage, not the top few, so such questions usually need structured data extracted ahead of time."
+quote = "because they need every relevant passage, not the top few"

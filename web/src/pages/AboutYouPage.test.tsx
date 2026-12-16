@@ -162,6 +162,8 @@ test("past rounds say whether they've been taken, so they can be retaken for fre
     questions: 5,
     last_score: null,
     answered: 3,
+    origin: "generated",
+    document_ids: [],
     created_at: created,
   };
   serve({
