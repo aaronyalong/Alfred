@@ -104,6 +104,15 @@ class MockStatus(StrEnum):
     DONE = "done"
 
 
+class Outcome(StrEnum):
+    """How a coding submission went, as the browser that ran it reported."""
+
+    PASSED = "passed"  # every case
+    FAILED = "failed"  # some case gave a wrong answer or raised
+    ERROR = "error"  # the code didn't load: a syntax error, or no such function
+    TIMEOUT = "timeout"  # stopped for running too long
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -172,6 +181,12 @@ class Space(Base):
     problems: Mapped[list[dict[str, Any]] | None] = mapped_column(_Json)
     mock_interviews: Mapped[list["MockInterview"]] = relationship(
         back_populates="space", cascade="all, delete-orphan", order_by="MockInterview.created_at"
+    )
+    # Drills only: the track's coding problems, from its coding/ folder.
+    coding_problems: Mapped[list["CodingProblemRecord"]] = relationship(
+        back_populates="space",
+        cascade="all, delete-orphan",
+        order_by="CodingProblemRecord.position",
     )
 
 
@@ -382,6 +397,41 @@ class MockTurn(Base):
     stage: Mapped[Stage] = mapped_column(_status(Stage))
     text: Mapped[str] = mapped_column(Text)
     move_on: Mapped[bool] = mapped_column(default=False)  # the candidate asked for the next stage
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class CodingProblemRecord(Base):
+    """A coding problem from a track's files (a coding.CodingProblem), kept as JSON."""
+
+    __tablename__ = "coding_problems"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)  # derived from track and problem id
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    data: Mapped[dict[str, Any]]
+
+    space: Mapped[Space] = relationship(back_populates="coding_problems")
+    submissions: Mapped[list["CodeSubmission"]] = relationship(
+        cascade="all, delete-orphan", order_by="CodeSubmission.created_at"
+    )
+
+
+class CodeSubmission(Base):
+    """Code the candidate ran against every case, and the result. The code runs in their
+    browser, so the result is what the browser reported."""
+
+    __tablename__ = "code_submissions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    problem_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("coding_problems.id", ondelete="CASCADE"), index=True
+    )
+    code: Mapped[str] = mapped_column(Text)
+    outcome: Mapped[Outcome] = mapped_column(_status(Outcome))
+    passed: Mapped[int]  # cases passed
+    total: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

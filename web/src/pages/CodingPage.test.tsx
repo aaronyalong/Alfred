@@ -1,0 +1,183 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+
+import type { CodingDetail } from "../api/client";
+import type { Job, Report } from "../coding/runner";
+import { serve } from "../test-api";
+import { CodingPage } from "./CodingPage";
+
+// No CodeMirror and no Python here: a textarea, and a runner that answers from the test.
+vi.mock("../components/CodeEditor", () => ({
+  CodeEditor: (props: { value: string; onChange: (v: string) => void; label: string }) => (
+    <textarea
+      aria-label={props.label}
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value)}
+    />
+  ),
+}));
+
+const runs: Job[] = [];
+let answer: (job: Job) => Report = () => ({ error: null, results: [] });
+vi.mock("../coding/runner", () => ({
+  runner: {
+    loaded: true,
+    load: async () => undefined,
+    run: async (job: Job) => {
+      runs.push(job);
+      return answer(job);
+    },
+  },
+}));
+
+const problem: CodingDetail = {
+  id: "c1",
+  title: "Two gifts on a budget",
+  pattern: "two_pointers",
+  pattern_label: "Two pointers",
+  difficulty: "easy",
+  submissions: 0,
+  solved: false,
+  space_id: "t1",
+  space_name: "SWE fundamentals",
+  function: "best_pair",
+  statement: "Return the largest total of two gifts at most `budget`.\n\n- `prices` is sorted.",
+  starter: "def best_pair(prices, budget):\n    ...\n",
+  solution: "def best_pair(prices, budget):\n    return 42\n",
+  complexity: "O(n) time, O(1) extra space",
+  hints: ["Use that the list is sorted.", "Move one end at a time."],
+  compare: "exact",
+  examples: [{ args: [[10, 20, 30, 40], 55], expected: 50, explanation: "10 + 40." }],
+  tests: [
+    { args: [[1, 2], 3], expected: 3, explanation: "" },
+    { args: [[], 10], expected: -1, explanation: "" },
+  ],
+  last_code: null,
+  history: [],
+};
+
+const pass = { passed: true, got: "50", error: null, stdout: "" };
+
+function renderProblem() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/coding/c1"]}>
+        <Routes>
+          <Route path="/coding/:problemId" element={<CodingPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  runs.length = 0;
+  localStorage.clear();
+});
+
+test("the statement, examples and hints are shown, and the starter code is ready", async () => {
+  const user = userEvent.setup();
+  serve({ "GET /api/coding/c1": () => problem });
+  renderProblem();
+
+  expect(await screen.findByRole("heading", { name: "Two gifts on a budget" })).toBeInTheDocument();
+  expect(screen.getByText("budget", { selector: "code" })).toBeInTheDocument();
+  expect(screen.getByText(/best_pair\(\[10, 20, 30, 40\], 55\)/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Your code")).toHaveValue(problem.starter);
+
+  expect(screen.queryByText("Use that the list is sorted.")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Show a hint (2 left)" }));
+  expect(screen.getByText("Use that the list is sorted.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Another hint (1 left)" })).toBeInTheDocument();
+});
+
+test("running the examples runs only them and records nothing", async () => {
+  const user = userEvent.setup();
+  const calls = serve({ "GET /api/coding/c1": () => problem });
+  answer = () => ({ error: null, results: [pass] });
+  renderProblem();
+
+  await user.click(await screen.findByRole("button", { name: "Run examples" }));
+  expect(
+    await screen.findByText("The example passes. Submit to run the hidden tests too."),
+  ).toBeInTheDocument();
+  expect(runs[0]!.cases).toEqual([{ args: [[10, 20, 30, 40], 55], expected: 50 }]);
+  expect(runs[0]!.code).toBe(problem.starter);
+  expect(calls.filter((c) => c.startsWith("POST"))).toEqual([]);
+});
+
+test("a submission runs every case, shows what failed and is recorded", async () => {
+  const user = userEvent.setup();
+  let sent: unknown;
+  serve({
+    "GET /api/coding/c1": () => problem,
+    "POST /api/coding/c1/submissions": async (request) => {
+      sent = await request.json();
+      return {
+        id: "s1",
+        outcome: "failed",
+        passed: 2,
+        total: 3,
+        created_at: "2026-12-16T10:00:00Z",
+      };
+    },
+  });
+  answer = () => ({
+    error: null,
+    results: [
+      pass,
+      { passed: true, got: "3", error: null, stdout: "" },
+      { passed: false, got: null, error: "IndexError: list index out of range", stdout: "hi\n" },
+    ],
+  });
+  renderProblem();
+
+  const editor = await screen.findByLabelText("Your code");
+  await user.clear(editor);
+  await user.type(editor, "def best_pair(p, b): return -1");
+  await user.click(screen.getByRole("button", { name: "Submit" }));
+
+  expect(await screen.findByText("2 of 3 cases pass.")).toBeInTheDocument();
+  expect(runs[0]!.cases).toHaveLength(3);
+  expect(screen.getByText("Test 2", { exact: false })).toBeInTheDocument();
+  expect(screen.getByText("IndexError: list index out of range")).toBeInTheDocument();
+  expect(screen.getByLabelText("Test 2 printed")).toHaveTextContent("hi");
+  await vi.waitFor(() =>
+    expect(sent).toEqual({
+      code: "def best_pair(p, b): return -1",
+      total: 3,
+      outcome: "failed",
+      passed: 2,
+    }),
+  );
+  // The draft is kept in the browser, for coming back later.
+  expect(localStorage.getItem("alfred.code.c1")).toBe("def best_pair(p, b): return -1");
+});
+
+test("the last submission's code comes back, and code that loops forever is stopped", async () => {
+  const user = userEvent.setup();
+  serve({
+    "GET /api/coding/c1": () => ({
+      ...problem,
+      last_code: "def best_pair(p, b):\n    while True: pass\n",
+    }),
+    "POST /api/coding/c1/submissions": () => ({
+      id: "s2",
+      outcome: "timeout",
+      passed: 0,
+      total: 3,
+      created_at: "2026-12-16T10:00:00Z",
+    }),
+  });
+  answer = () => ({ error: null, results: [], timedOut: true });
+  renderProblem();
+
+  expect(await screen.findByLabelText("Your code")).toHaveValue(
+    "def best_pair(p, b):\n    while True: pass\n",
+  );
+  await user.click(screen.getByRole("button", { name: "Submit" }));
+  expect(await screen.findByText(/ran longer than the time limit/)).toBeInTheDocument();
+});

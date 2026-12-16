@@ -24,6 +24,8 @@ from alfred.api.schemas import (
     AnswerOut,
     AttemptIn,
     AttemptOut,
+    CodingDetail,
+    CodingSummary,
     DocumentOut,
     DocumentPages,
     FeedbackOut,
@@ -51,12 +53,17 @@ from alfred.api.schemas import (
     SpaceDetail,
     SpaceIn,
     SpaceSummary,
+    SubmissionIn,
+    SubmissionOut,
     TrueFalseOut,
 )
+from alfred.coding import CodingProblem
 from alfred.config import get_settings
 from alfred.db.models import (
     Answer,
     Attempt,
+    CodeSubmission,
+    CodingProblemRecord,
     DocumentRecord,
     DocumentStatus,
     FeedbackStatus,
@@ -65,6 +72,7 @@ from alfred.db.models import (
     MockInterview,
     MockStatus,
     MockTurn,
+    Outcome,
     PracticeSet,
     QuestionRecord,
     ResponseRecord,
@@ -223,6 +231,7 @@ def get_space(space_id: uuid.UUID, db: Db) -> SpaceDetail:
         imports=[_import_out(i) for i in space.imports],
         problems=[ProblemOut(id=p.id, title=p.title, prompt=p.prompt) for p in _problems(space)],
         mock_interviews=[MockSummary(**_mock_summary(m)) for m in space.mock_interviews],
+        coding=[CodingSummary(**_coding_summary(p)) for p in space.coding_problems],
     )
 
 
@@ -356,6 +365,75 @@ def _mock_detail(record: MockInterview) -> MockDetail:
         cost_usd=record.cost_usd,
         turns=[MockTurnOut(role=t.role, stage=t.stage, text=t.text) for t in record.turns],
         scorecard=Scorecard.model_validate(record.scorecard) if record.scorecard else None,
+    )
+
+
+# --- Coding problems ---------------------------------------------------------------------------
+
+
+@router.get("/coding/{problem_id}")
+def get_coding(problem_id: uuid.UUID, db: Db) -> CodingDetail:
+    record = _get(db, CodingProblemRecord, problem_id)
+    problem = CodingProblem.model_validate(record.data)
+    latest = record.submissions[-1] if record.submissions else None
+    return CodingDetail(
+        **_coding_summary(record),
+        space_id=record.space.id,
+        space_name=record.space.name,
+        function=problem.function,
+        statement=problem.statement.strip(),
+        starter=problem.starter.strip() + "\n",
+        solution=problem.solution.strip() + "\n",
+        complexity=problem.complexity,
+        hints=problem.hints,
+        compare=problem.compare,
+        examples=problem.examples,
+        tests=problem.tests,
+        last_code=latest.code if latest else None,
+        history=[_submission_out(s) for s in reversed(record.submissions[-HISTORY:])],
+    )
+
+
+@router.post("/coding/{problem_id}/submissions", status_code=status.HTTP_201_CREATED)
+def submit_code(problem_id: uuid.UUID, body: SubmissionIn, db: Db) -> SubmissionOut:
+    """Records code the browser ran against every case, with its result."""
+    record = _get(db, CodingProblemRecord, problem_id)
+    cases = len(CodingProblem.model_validate(record.data).cases())
+    if body.total != cases:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"This problem has {cases} cases."
+        )
+    submission = CodeSubmission(
+        code=body.code, outcome=body.outcome, passed=body.passed, total=body.total
+    )
+    record.submissions.append(submission)
+    db.commit()
+    return _submission_out(submission)
+
+
+HISTORY = 10  # submissions shown on a problem's page
+
+
+def _coding_summary(record: CodingProblemRecord) -> dict[str, Any]:
+    problem = CodingProblem.model_validate(record.data)
+    return {
+        "id": record.id,
+        "title": problem.title,
+        "pattern": problem.pattern,
+        "pattern_label": problem.pattern.label,
+        "difficulty": problem.difficulty,
+        "submissions": len(record.submissions),
+        "solved": any(s.outcome is Outcome.PASSED for s in record.submissions),
+    }
+
+
+def _submission_out(record: CodeSubmission) -> SubmissionOut:
+    return SubmissionOut(
+        id=record.id,
+        outcome=record.outcome,
+        passed=record.passed,
+        total=record.total,
+        created_at=record.created_at,
     )
 
 

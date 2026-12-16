@@ -1,0 +1,73 @@
+title = "Longest focused stretch"
+pattern = "sliding_window"
+difficulty = "medium"
+function = "longest_stretch"
+complexity = "O(n) time, O(k) extra space"
+statement = """
+A radio station logs the genre of each song it plays, in order. A stretch feels focused when it \
+has at most `k` different genres.
+
+Write `longest_stretch(genres, k)`. Return the length of the longest run of consecutive songs \
+with at most `k` distinct genres.
+
+- `genres` has up to 100,000 entries.
+- `k` is between 0 and 100,000.
+"""
+starter = """
+def longest_stretch(genres: list[str], k: int) -> int:
+    ...
+"""
+solution = """
+def longest_stretch(genres: list[str], k: int) -> int:
+    counts = {}
+    best = start = 0
+    for end, genre in enumerate(genres):
+        counts[genre] = counts.get(genre, 0) + 1
+        while len(counts) > k:
+            first = genres[start]
+            counts[first] -= 1
+            if counts[first] == 0:
+                del counts[first]
+            start += 1
+        best = max(best, end - start + 1)
+    return best
+"""
+hints = [
+  "Checking every run is O(n²) or worse. Think of a window that grows on the right.",
+  "Keep a count of each genre inside the window. When there are more than k genres, shrink it from the left until there are k again.",
+  "Each song enters and leaves the window at most once, so the whole scan is O(n).",
+]
+
+[[examples]]
+args = [["indie", "jazz", "indie", "rock", "rock", "indie"], 2]
+expected = 4
+explanation = "The last four songs (indie, rock, rock, indie) use two genres."
+
+[[examples]]
+args = [["pop"], 0]
+expected = 0
+explanation = "With k = 0 no song fits."
+
+[[tests]]
+args = [[], 3]
+expected = 0
+
+[[tests]]
+args = [["a", "a", "a"], 1]
+expected = 3
+
+[[tests]]
+args = [["a", "b", "c"], 5]
+expected = 3
+
+[[tests]]
+args = [["a", "b", "c", "d"], 1]
+expected = 1
+
+[[tests]]
+args = [["a", "b", "a", "b", "c", "a", "b"], 2]
+expected = 4
+
+[[tests]]
+args = [["x", "y", "x", "z", "x", "z", "z", "y"], 2]
+expected = 5

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import type { MockSummary, ProblemOut } from "../api/client";
+import type { CodingSummary, MockSummary, ProblemOut } from "../api/client";
 import { useCreateMix, useCreateSet, useSpace, useStartMock } from "../api/hooks";
+import { byPattern, describeProblem, solvedLine } from "../coding";
 import { AlfredSays } from "../components/Alfred";
 import { Preview } from "../components/Documents";
 import { SetList } from "../components/Sets";
@@ -110,6 +111,8 @@ export function TrackPage() {
         {notes && <Preview document={notes} label="Notes" />}
       </section>
 
+      {track.data.coding.length > 0 && <CodingSection problems={track.data.coding} />}
+
       {track.data.problems.length > 0 && (
         <MockSection
           trackId={trackId}
@@ -133,6 +136,45 @@ export function TrackPage() {
         />
       </section>
     </div>
+  );
+}
+
+/** Coding problems, grouped by the pattern each one practises. */
+function CodingSection({ problems }: { problems: CodingSummary[] }) {
+  return (
+    <section className="stack-tight">
+      <div className="row">
+        <h2>Coding problems</h2>
+        <span className="small muted mono">{solvedLine(problems)}</span>
+      </div>
+      <p className="small muted">
+        Write Python in the browser and run it against hidden tests. It runs on your machine, so
+        it's free.
+      </p>
+      <div className="card list">
+        {byPattern(problems).map((group) =>
+          group.problems.map((problem) => (
+            <div key={problem.id} className="list-row">
+              <div className="list-main">
+                <span className="list-title">{problem.title}</span>
+                <span className="small muted mono">
+                  {group.label} · {describeProblem(problem)}
+                </span>
+              </div>
+              <div className="list-side">
+                <Link
+                  to={`/coding/${problem.id}`}
+                  className={`button button-small${problem.solved ? "" : " button-primary"}`}
+                >
+                  {problem.solved ? "Open" : problem.submissions > 0 ? "Continue" : "Solve"}
+                  <span className="visually-hidden">: {problem.title}</span>
+                </Link>
+              </div>
+            </div>
+          )),
+        )}
+      </div>
+    </section>
   );
 }
 

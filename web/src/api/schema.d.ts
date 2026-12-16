@@ -161,6 +161,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coding/{problem_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Coding */
+        get: operations["get_coding_api_coding__problem_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/coding/{problem_id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Code
+         * @description Records code the browser ran against every case, with its result.
+         */
+        post: operations["submit_code_api_coding__problem_id__submissions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/spaces/{space_id}/documents": {
         parameters: {
             query?: never;
@@ -411,6 +448,101 @@ export interface components {
             /** File */
             file: string;
         };
+        /**
+         * Case
+         * @description One call of the function: its arguments, in order, and what it should return.
+         */
+        Case: {
+            /** Args */
+            args: unknown[];
+            /** Expected */
+            expected: unknown;
+            /**
+             * Explanation
+             * @default
+             */
+            explanation: string;
+        };
+        /**
+         * CodingDetail
+         * @description Everything the browser needs to run the candidate's code: the hidden tests and the
+         *     reference solution too. The code runs on the candidate's own machine, for their own
+         *     practice, so hiding them from the page would protect nothing.
+         */
+        CodingDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            pattern: components["schemas"]["Pattern"];
+            /** Pattern Label */
+            pattern_label: string;
+            difficulty: components["schemas"]["Difficulty"];
+            /** Submissions */
+            submissions: number;
+            /** Solved */
+            solved: boolean;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Space Name */
+            space_name: string;
+            /** Function */
+            function: string;
+            /** Statement */
+            statement: string;
+            /** Starter */
+            starter: string;
+            /** Solution */
+            solution: string;
+            /** Complexity */
+            complexity: string;
+            /** Hints */
+            hints: string[];
+            compare: components["schemas"]["Compare"];
+            /** Examples */
+            examples: components["schemas"]["Case"][];
+            /** Tests */
+            tests: components["schemas"]["Case"][];
+            /** Last Code */
+            last_code: string | null;
+            /** History */
+            history: components["schemas"]["SubmissionOut"][];
+        };
+        /** CodingSummary */
+        CodingSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            pattern: components["schemas"]["Pattern"];
+            /** Pattern Label */
+            pattern_label: string;
+            difficulty: components["schemas"]["Difficulty"];
+            /** Submissions */
+            submissions: number;
+            /** Solved */
+            solved: boolean;
+        };
+        /**
+         * Compare
+         * @description How the harness compares a result with the expected one.
+         * @enum {string}
+         */
+        Compare: "exact" | "unordered" | "float";
+        /**
+         * Difficulty
+         * @enum {string}
+         */
+        Difficulty: "easy" | "medium" | "hard";
         /** DocumentOut */
         DocumentOut: {
             /**
@@ -680,6 +812,12 @@ export interface components {
             /** Answer */
             answer: number;
         };
+        /**
+         * Outcome
+         * @description How a coding submission went, as the browser that ran it reported.
+         * @enum {string}
+         */
+        Outcome: "passed" | "failed" | "error" | "timeout";
         /** PageOut */
         PageOut: {
             /** Number */
@@ -689,6 +827,12 @@ export interface components {
             /** Issues */
             issues: string[];
         };
+        /**
+         * Pattern
+         * @description The technique a problem practises; problems are grouped by it.
+         * @enum {string}
+         */
+        Pattern: "hashing" | "two_pointers" | "sliding_window" | "stack" | "binary_search" | "intervals" | "heap" | "bfs" | "topological_sort" | "dynamic_programming";
         /** Point */
         Point: {
             /** Text */
@@ -907,6 +1051,8 @@ export interface components {
             problems: components["schemas"]["ProblemOut"][];
             /** Mock Interviews */
             mock_interviews: components["schemas"]["MockSummary"][];
+            /** Coding */
+            coding: components["schemas"]["CodingSummary"][];
         };
         /** SpaceIn */
         SpaceIn: {
@@ -960,6 +1106,34 @@ export interface components {
             went_well: components["schemas"]["Point"][];
             /** To Improve */
             to_improve: string[];
+        };
+        /** SubmissionIn */
+        SubmissionIn: {
+            /** Code */
+            code: string;
+            outcome: components["schemas"]["Outcome"];
+            /** Passed */
+            passed: number;
+            /** Total */
+            total: number;
+        };
+        /** SubmissionOut */
+        SubmissionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            outcome: components["schemas"]["Outcome"];
+            /** Passed */
+            passed: number;
+            /** Total */
+            total: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** TrueFalseOut */
         TrueFalseOut: {
@@ -1310,6 +1484,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MockDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_coding_api_coding__problem_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodingDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_code_api_coding__problem_id__submissions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmissionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionOut"];
                 };
             };
             /** @description Validation Error */

@@ -49,6 +49,7 @@ const track: SpaceDetail = {
   imports: [],
   problems: [],
   mock_interviews: [],
+  coding: [],
   documents: [notes("d1", "Retrieval-augmented generation"), notes("d2", "Evals")],
   sets: [
     { ...bank("b1", "d1", "Retrieval-augmented generation"), last_score: { correct: 7, total: 9 } },
@@ -65,6 +66,7 @@ function renderTrack() {
           <Route path="/drills/:trackId" element={<TrackPage />} />
           <Route path="/sets/:setId" element={<p>Set page</p>} />
           <Route path="/mock/:interviewId" element={<p>Mock page</p>} />
+          <Route path="/coding/:problemId" element={<p>Coding page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -215,4 +217,40 @@ test("a track without problems shows no mock interviews", async () => {
 
   await screen.findByText("2 topics · 18 questions in the bank");
   expect(screen.queryByRole("heading", { name: "Mock interview" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Coding problems" })).not.toBeInTheDocument();
+});
+
+test("coding problems are listed by pattern, with what's solved", async () => {
+  const user = userEvent.setup();
+  const problem = {
+    pattern: "two_pointers",
+    pattern_label: "Two pointers",
+    difficulty: "easy",
+    submissions: 0,
+    solved: false,
+  } as const;
+  serve({
+    "GET /api/spaces/t1": () => ({
+      ...track,
+      coding: [
+        { ...problem, id: "c1", title: "Two gifts on a budget", submissions: 1, solved: true },
+        {
+          ...problem,
+          id: "c2",
+          title: "Build order",
+          pattern: "topological_sort",
+          pattern_label: "Topological sort",
+          difficulty: "medium",
+        },
+      ],
+    }),
+  });
+  renderTrack();
+
+  expect(await screen.findByRole("heading", { name: "Coding problems" })).toBeInTheDocument();
+  expect(screen.getByText("1 of 2 solved")).toBeInTheDocument();
+  expect(screen.getByText("Two pointers · Easy · solved")).toBeInTheDocument();
+  expect(screen.getByText("Topological sort · Medium")).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Solve: Build order" }));
+  expect(await screen.findByText("Coding page")).toBeInTheDocument();
 });

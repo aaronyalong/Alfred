@@ -1,0 +1,85 @@
+title = "Build order"
+pattern = "topological_sort"
+difficulty = "medium"
+function = "build_order"
+complexity = "O((t + d) log t) time, for t tasks and d dependencies"
+statement = """
+A build system has named tasks and dependencies between them. A dependency `[a, b]` means \
+task `a` must finish before task `b` starts.
+
+Write `build_order(tasks, deps)`. Return every task in an order that respects all \
+dependencies. Whenever several tasks are ready to run, the alphabetically first one goes next. \
+If the dependencies contain a cycle, no order exists: return an empty list.
+
+- There are up to 10,000 tasks with distinct names, and up to 50,000 dependencies.
+- Every dependency names two of the tasks; a dependency is never listed twice.
+"""
+starter = """
+def build_order(tasks: list[str], deps: list[list[str]]) -> list[str]:
+    ...
+"""
+solution = """
+import heapq
+
+
+def build_order(tasks: list[str], deps: list[list[str]]) -> list[str]:
+    waiting = {task: 0 for task in tasks}
+    unlocks = {task: [] for task in tasks}
+    for before, after in deps:
+        unlocks[before].append(after)
+        waiting[after] += 1
+    ready = [task for task, count in waiting.items() if count == 0]
+    heapq.heapify(ready)
+    order = []
+    while ready:
+        task = heapq.heappop(ready)
+        order.append(task)
+        for nxt in unlocks[task]:
+            waiting[nxt] -= 1
+            if waiting[nxt] == 0:
+                heapq.heappush(ready, nxt)
+    return order if len(order) == len(tasks) else []
+"""
+hints = [
+  "Count, for each task, how many tasks it is still waiting for. Which tasks can start right away?",
+  "Run a ready task, then lower the count of each task that depends on it; a count that reaches zero makes that task ready.",
+  "Keep the ready tasks in a min-heap to always take the alphabetically first. If some tasks never become ready, there is a cycle.",
+]
+
+[[examples]]
+args = [["test", "build", "lint", "deploy"], [["build", "test"], ["test", "deploy"], ["lint", "deploy"]]]
+expected = ["build", "lint", "test", "deploy"]
+explanation = "build and lint are ready first, and build comes first alphabetically. Then lint and test are ready."
+
+[[examples]]
+args = [["a", "b"], [["a", "b"], ["b", "a"]]]
+expected = []
+explanation = "a waits for b and b waits for a: a cycle."
+
+[[tests]]
+args = [[], []]
+expected = []
+
+[[tests]]
+args = [["solo"], []]
+expected = ["solo"]
+
+[[tests]]
+args = [["c", "b", "a"], []]
+expected = ["a", "b", "c"]
+
+[[tests]]
+args = [["x", "y", "z"], [["z", "x"]]]
+expected = ["y", "z", "x"]
+
+[[tests]]
+args = [["a", "b", "c"], [["a", "b"], ["b", "c"], ["c", "b"]]]
+expected = []
+
+[[tests]]
+args = [["m", "n", "o", "p"], [["p", "m"], ["o", "m"], ["n", "o"]]]
+expected = ["n", "o", "p", "m"]
+
+[[tests]]
+args = [["a"], [["a", "a"]]]
+expected = []

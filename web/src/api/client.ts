@@ -36,6 +36,12 @@ export type MockTurn = Schemas["MockTurnOut"];
 export type Stage = Schemas["Stage"];
 export type StageRating = Schemas["StageRating"];
 export type Scorecard = Schemas["Scorecard"];
+export type CodingSummary = Schemas["CodingSummary"];
+export type CodingDetail = Schemas["CodingDetail"];
+export type Case = Schemas["Case"];
+export type Outcome = Schemas["Outcome"];
+export type SubmissionIn = Schemas["SubmissionIn"];
+export type SubmissionOut = Schemas["SubmissionOut"];
 
 // The API is served from the same origin as the page (the dev server forwards /api to it).
 export const api = createClient<paths>({

@@ -1,0 +1,81 @@
+title = "An editor with undo"
+pattern = "stack"
+difficulty = "easy"
+function = "final_text"
+complexity = "O(total characters typed) time and space"
+statement = """
+A tiny text editor takes three commands:
+
+- `"type <text>"` adds the text after the first space to the end of the document.
+- `"delete <n>"` removes the last `n` characters (or all of them, if there are fewer).
+- `"undo"` reverts the most recent `type` or `delete` that hasn't been undone yet. With nothing \
+left to undo, it does nothing. There is no redo.
+
+Write `final_text(commands)`. Return the document after all the commands, starting from an \
+empty one.
+
+- There are up to 10,000 commands.
+"""
+starter = """
+def final_text(commands: list[str]) -> str:
+    ...
+"""
+solution = """
+def final_text(commands: list[str]) -> str:
+    text = ""
+    history = []  # the document before each command that can still be undone
+    for command in commands:
+        if command == "undo":
+            if history:
+                text = history.pop()
+            continue
+        action, _, argument = command.partition(" ")
+        history.append(text)
+        if action == "type":
+            text += argument
+        else:
+            text = text[: max(0, len(text) - int(argument))]
+    return text
+"""
+hints = [
+  "Undo always reverts the most recent change first: last in, first out.",
+  "Keep a stack. Before each type or delete, push what's needed to reverse it; undo pops.",
+]
+
+[[examples]]
+args = [["type hello", "type !", "undo", "type ?"]]
+expected = "hello?"
+explanation = "The undo removes the \"!\"; then \"?\" is typed."
+
+[[examples]]
+args = [["type abc", "delete 2", "undo"]]
+expected = "abc"
+explanation = "The delete leaves \"a\"; undoing it brings back \"abc\"."
+
+[[tests]]
+args = [[]]
+expected = ""
+
+[[tests]]
+args = [["undo"]]
+expected = ""
+
+[[tests]]
+args = [["type ab", "undo", "undo"]]
+expected = ""
+
+[[tests]]
+args = [["type ab", "delete 5", "type c"]]
+expected = "c"
+
+[[tests]]
+args = [["type a", "type b", "type c", "undo", "undo", "type d"]]
+expected = "ad"
+
+[[tests]]
+args = [["type x y", "delete 1", "undo", "undo"]]
+expected = ""
+
+[[tests]]
+args = [["type abc", "delete 1", "delete 1", "undo"]]
+expected = "ab"

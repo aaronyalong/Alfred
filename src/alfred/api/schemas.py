@@ -15,12 +15,14 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from alfred.coding import Case, Compare, Difficulty, Pattern
 from alfred.db.models import (
     DocumentStatus,
     FeedbackStatus,
     ImportKind,
     ImportStatus,
     MockStatus,
+    Outcome,
     SetFormat,
     SetOrigin,
     SetStatus,
@@ -150,6 +152,16 @@ class MockSummary(BaseModel):
     created_at: datetime
 
 
+class CodingSummary(BaseModel):
+    id: uuid.UUID
+    title: str
+    pattern: Pattern
+    pattern_label: str
+    difficulty: Difficulty
+    submissions: int
+    solved: bool  # some submission passed every case
+
+
 class SpaceDetail(BaseModel):
     id: uuid.UUID
     kind: SpaceKind
@@ -159,6 +171,7 @@ class SpaceDetail(BaseModel):
     imports: list[ImportOut]
     problems: list[ProblemOut]  # drills only: mock interview problems
     mock_interviews: list[MockSummary]
+    coding: list[CodingSummary]  # drills only: coding problems
 
 
 class MockIn(_In):
@@ -183,6 +196,52 @@ class MockDetail(MockSummary):
     cost_usd: float | None
     turns: list[MockTurnOut]
     scorecard: Scorecard | None
+
+
+class SubmissionOut(BaseModel):
+    id: uuid.UUID
+    outcome: Outcome
+    passed: int
+    total: int
+    created_at: datetime
+
+
+class CodingDetail(CodingSummary):
+    """Everything the browser needs to run the candidate's code: the hidden tests and the
+    reference solution too. The code runs on the candidate's own machine, for their own
+    practice, so hiding them from the page would protect nothing."""
+
+    space_id: uuid.UUID
+    space_name: str
+    function: str
+    statement: str
+    starter: str
+    solution: str
+    complexity: str
+    hints: list[str]
+    compare: Compare
+    examples: list[Case]
+    tests: list[Case]
+    last_code: str | None  # the latest submission's code
+    history: list[SubmissionOut]  # newest first
+
+
+MAX_CODE = 20_000
+
+
+class SubmissionIn(_In):
+    code: str = Field(min_length=1, max_length=MAX_CODE)
+    outcome: Outcome
+    passed: int = Field(ge=0)
+    total: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "SubmissionIn":
+        if self.passed > self.total:
+            raise PydanticCustomError("passed", "passed can't be more than total")
+        if (self.outcome is Outcome.PASSED) != (self.passed == self.total):
+            raise PydanticCustomError("outcome", "passed means every case passed")
+        return self
 
 
 class SetIn(_In):

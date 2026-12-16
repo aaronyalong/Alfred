@@ -1368,3 +1368,185 @@ details ul {
   left: 0;
   color: var(--wait);
 }
+
+/* --- Coding problems --- */
+
+.coding-tags {
+  margin-top: 12px;
+  align-items: center;
+}
+
+.coding-layout {
+  display: grid;
+  gap: 28px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .coding-layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  .coding-work {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.coding-heading {
+  font-size: 17px;
+  margin-top: 8px;
+}
+
+.statement {
+  color: var(--ink-soft);
+  line-height: 1.65;
+}
+
+.statement p,
+.statement ul {
+  margin: 0 0 12px;
+}
+
+.statement ul {
+  padding-left: 20px;
+}
+
+.statement code,
+.case-detail code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.code-block {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sunk);
+  border: 1px solid var(--line-soft);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code-error {
+  color: var(--bad);
+  border-color: rgba(255, 140, 90, 0.3);
+}
+
+.code-output {
+  color: var(--ink-soft);
+}
+
+.example p {
+  margin: 6px 0 0;
+}
+
+.hint {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--lilac);
+  background: var(--surface);
+  border-radius: 0 10px 10px 0;
+  color: var(--ink-soft);
+}
+
+.solution summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.solution[open] summary {
+  margin-bottom: 8px;
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.code-editor {
+  min-width: 0;
+}
+
+.results .verdict {
+  margin: 0;
+  font-size: 17px;
+}
+
+.case-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.case {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.case-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.case-mark {
+  font-weight: 700;
+}
+
+.case.passed .case-mark {
+  color: var(--good);
+}
+
+.case.failed .case-mark {
+  color: var(--bad);
+}
+
+.case-label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.case-call {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-detail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.case-detail dt {
+  color: var(--muted);
+}
+
+.case-detail dd {
+  margin: 0;
+  min-width: 0;
+}

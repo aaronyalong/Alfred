@@ -1,0 +1,79 @@
+title = "Shortest route through the warehouse"
+pattern = "bfs"
+difficulty = "medium"
+function = "fewest_steps"
+complexity = "O(rows × columns) time and space"
+statement = """
+A warehouse robot starts in the top-left cell of a grid and must reach the bottom-right cell. \
+Each row is a string: `"."` is floor and `"#"` is a shelf. The robot moves one cell up, down, \
+left or right per step and can't enter shelves.
+
+Write `fewest_steps(grid)`. Return the fewest steps to reach the bottom-right cell, or `-1` if \
+it can't be reached (including when either corner is a shelf). If the grid is a single floor \
+cell, the answer is 0.
+
+- The grid has between 1 and 200 rows, all the same length, between 1 and 200.
+"""
+starter = """
+def fewest_steps(grid: list[str]) -> int:
+    ...
+"""
+solution = """
+from collections import deque
+
+
+def fewest_steps(grid: list[str]) -> int:
+    rows, cols = len(grid), len(grid[0])
+    if grid[0][0] == "#" or grid[-1][-1] == "#":
+        return -1
+    steps = {(0, 0): 0}
+    queue = deque([(0, 0)])
+    while queue:
+        row, col = queue.popleft()
+        if (row, col) == (rows - 1, cols - 1):
+            return steps[(row, col)]
+        for r, c in ((row + 1, col), (row - 1, col), (row, col + 1), (row, col - 1)):
+            if 0 <= r < rows and 0 <= c < cols and grid[r][c] == "." and (r, c) not in steps:
+                steps[(r, c)] = steps[(row, col)] + 1
+                queue.append((r, c))
+    return -1
+"""
+hints = [
+  "Every step costs the same. Which search finds the shortest path when all edges are equal?",
+  "Breadth-first search visits cells in order of distance: the first time you reach the target, you've found the shortest route.",
+  "Mark a cell as seen when you add it to the queue, not when you take it out, or cells get queued many times.",
+]
+
+[[examples]]
+args = [["..#", "#..", "..."]]
+expected = 4
+explanation = "Right, down, right, down."
+
+[[examples]]
+args = [[".#", "#."]]
+expected = -1
+explanation = "Shelves block both ways out of the start."
+
+[[tests]]
+args = [["."]]
+expected = 0
+
+[[tests]]
+args = [["#"]]
+expected = -1
+
+[[tests]]
+args = [["...", "...", "..."]]
+expected = 4
+
+[[tests]]
+args = [["..", ".#"]]
+expected = -1
+
+[[tests]]
+args = [[".....", "####.", ".....", ".####", "....."]]
+expected = 16
+
+[[tests]]
+args = [[".#..", "....", "##.#", "...."]]
+expected = 6

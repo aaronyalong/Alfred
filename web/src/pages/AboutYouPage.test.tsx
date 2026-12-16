@@ -17,6 +17,7 @@ const space: SpaceDetail = {
   imports: [],
   problems: [],
   mock_interviews: [],
+  coding: [],
   documents: [],
 };
 

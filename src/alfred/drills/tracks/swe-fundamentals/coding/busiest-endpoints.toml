@@ -1,0 +1,67 @@
+title = "Busiest endpoints"
+pattern = "heap"
+difficulty = "medium"
+function = "busiest"
+complexity = "O(n + u log k) time, for u distinct endpoints"
+statement = """
+An access log lists the endpoint of every request. The on-call dashboard shows the `k` busiest.
+
+Write `busiest(requests, k)`. Return the `k` endpoints with the most requests, busiest first. \
+Endpoints with the same count are listed alphabetically. If there are fewer than `k` distinct \
+endpoints, return all of them.
+
+- `requests` has up to 100,000 entries; `k` is at least 1.
+"""
+starter = """
+def busiest(requests: list[str], k: int) -> list[str]:
+    ...
+"""
+solution = """
+import heapq
+from collections import Counter
+
+
+def busiest(requests: list[str], k: int) -> list[str]:
+    counts = Counter(requests)
+    top = heapq.nsmallest(k, counts.items(), key=lambda item: (-item[1], item[0]))
+    return [endpoint for endpoint, _ in top]
+"""
+hints = [
+  "First count the requests per endpoint with a dictionary.",
+  "Sorting all endpoints works but costs O(u log u). A heap of size k keeps only the best k seen so far.",
+  "Order by (-count, name): the largest count first, and the alphabetical name breaks ties.",
+]
+
+[[examples]]
+args = [["/home", "/login", "/home", "/cart", "/login", "/home"], 2]
+expected = ["/home", "/login"]
+explanation = "/home has 3 requests, /login 2, /cart 1."
+
+[[examples]]
+args = [["/b", "/a"], 5]
+expected = ["/a", "/b"]
+explanation = "Only two endpoints, tied at 1 request: alphabetical order."
+
+[[tests]]
+args = [[], 3]
+expected = []
+
+[[tests]]
+args = [["/x"], 1]
+expected = ["/x"]
+
+[[tests]]
+args = [["/c", "/b", "/a"], 2]
+expected = ["/a", "/b"]
+
+[[tests]]
+args = [["/a", "/b", "/b", "/c", "/c"], 1]
+expected = ["/b"]
+
+[[tests]]
+args = [["/p", "/q", "/q", "/p", "/r"], 3]
+expected = ["/p", "/q", "/r"]
+
+[[tests]]
+args = [["/z", "/z", "/y", "/x", "/x", "/x"], 2]
+expected = ["/x", "/z"]

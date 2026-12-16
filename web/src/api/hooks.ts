@@ -4,7 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
 import { isBusy } from "../mock";
-import type { Given, ImportIn, SetDetail, SetIn, SpaceDetail, SpaceKind } from "./client";
+import type {
+  Given,
+  ImportIn,
+  SetDetail,
+  SetIn,
+  SpaceDetail,
+  SpaceKind,
+  SubmissionIn,
+} from "./client";
 
 const POLL_MS = 2000;
 
@@ -16,6 +24,7 @@ const keys = {
   set: (id: string) => ["sets", id] as const,
   response: (id: string) => ["responses", id] as const,
   mock: (id: string) => ["mock-interviews", id] as const,
+  coding: (id: string) => ["coding", id] as const,
 };
 
 export function isWorking(space: SpaceDetail): boolean {
@@ -291,5 +300,34 @@ export function useMockAction(id: string) {
       client.setQueryData(keys.mock(id), interview);
       return client.invalidateQueries({ queryKey: keys.space(interview.space_id) });
     },
+  });
+}
+
+// --- Coding problems ------------------------------------------------------------------------
+
+export function useCodingProblem(id: string) {
+  return useQuery({
+    queryKey: keys.coding(id),
+    queryFn: async () =>
+      unwrap(await api.GET("/api/coding/{problem_id}", { params: { path: { problem_id: id } } })),
+  });
+}
+
+/** Records a run of every case; the browser ran it, the server keeps the result. */
+export function useSubmitCode(id: string, spaceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: SubmissionIn) =>
+      unwrap(
+        await api.POST("/api/coding/{problem_id}/submissions", {
+          params: { path: { problem_id: id } },
+          body,
+        }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.coding(id) }),
+        client.invalidateQueries({ queryKey: keys.space(spaceId) }),
+      ]),
   });
 }

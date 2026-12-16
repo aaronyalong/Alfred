@@ -5,3 +5,8 @@ topics = [
   "complexity", "data-structures", "algorithms", "operating-systems", "concurrency", "networking",
   "transactions",
 ]
+# Coding problems, one file each in coding/, in the order the app lists them.
+coding = [
+  "first-repeat", "budget-pair", "undo-editor", "distinct-playlist", "merge-bookings",
+  "upload-speed", "busiest-endpoints", "warehouse-path", "build-order", "exact-postage",
+]

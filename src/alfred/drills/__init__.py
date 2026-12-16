@@ -8,7 +8,8 @@ and orders its topics, and each topic is two files:
 - `<topic>.toml`: the question bank. Each question names the section it is about; that
   section is also its topic, for tracking mistakes.
 
-A track may also have `interviews.toml`: problems for mock design interviews (alfred.mock).
+A track may also have `interviews.toml`: problems for mock design interviews (alfred.mock),
+and a `coding/` folder of coding problems (alfred.coding).
 
 Loading a track that breaks a rule raises BankError with every problem, so a bad question is
 caught by the tests, not shown to a student.
@@ -26,8 +27,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from alfred.coding import CodingError, CodingProblem, read_coding
 from alfred.db.models import (
     Base,
+    CodingProblemRecord,
     DocumentRecord,
     DocumentStatus,
     PracticeSet,
@@ -75,6 +78,7 @@ class Track:
     name: str
     topics: tuple[Topic, ...]
     problems: tuple[Problem, ...] = ()  # for mock interviews
+    coding: tuple[CodingProblem, ...] = ()
 
 
 def load_tracks(root: Path = TRACKS) -> list[Track]:
@@ -95,9 +99,20 @@ def load_track(folder: Path) -> Track:
         interviews = read_problems(folder / "interviews.toml")
     except ProblemError as e:
         problems.append(str(e))
+    coding: tuple[CodingProblem, ...] = ()
+    try:
+        coding = read_coding(folder, list(meta.get("coding", [])))
+    except CodingError as e:
+        problems.append(str(e))
     if problems:
         raise BankError("\n".join(problems))
-    return Track(slug=folder.name, name=meta["name"], topics=tuple(topics), problems=interviews)
+    return Track(
+        slug=folder.name,
+        name=meta["name"],
+        topics=tuple(topics),
+        problems=interviews,
+        coding=coding,
+    )
 
 
 def load_topic(folder: Path, slug: str) -> Topic:
@@ -221,6 +236,7 @@ class Synced:
     tracks: int
     topics: int
     questions: int
+    coding: int = 0
 
 
 def sync(session: Session, tracks: list[Track]) -> Synced:
@@ -230,7 +246,7 @@ def sync(session: Session, tracks: list[Track]) -> Synced:
     Sets Claude wrote from the notes stay too, unless their topic was removed.
     """
     wanted: set[uuid.UUID] = set()
-    topics = questions = 0
+    topics = questions = coding = 0
     for position, track in enumerate(tracks):
         space = _get_or_add(session, Space, _id(track.slug), kind=SpaceKind.DRILLS)
         space.name = track.name
@@ -254,11 +270,13 @@ def sync(session: Session, tracks: list[Track]) -> Synced:
                 _id(track.slug, t.slug, "bank") for t in track.topics
             }:
                 session.delete(practice_set)
+        _sync_coding(space, track)
+        coding += len(track.coding)
     for space in session.scalars(select(Space).where(Space.kind == SpaceKind.DRILLS)):
         if space.id not in wanted:
             session.delete(space)
     session.flush()
-    return Synced(tracks=len(tracks), topics=topics, questions=questions)
+    return Synced(tracks=len(tracks), topics=topics, questions=questions, coding=coding)
 
 
 def _id(*parts: str) -> uuid.UUID:
@@ -333,3 +351,17 @@ def _format(topic: Topic) -> SetFormat:
     if kinds == {"true_false"}:
         return SetFormat.TRUE_FALSE
     return SetFormat.MIXED
+
+
+def _sync_coding(space: Space, track: Track) -> None:
+    """The track's coding problems, by id: a problem removed from the files goes, with its
+    submissions."""
+    current = {p.id: p for p in space.coding_problems}
+    rows: list[CodingProblemRecord] = []
+    for position, problem in enumerate(track.coding):
+        row_id = _id(track.slug, "coding", problem.id)
+        row = current.pop(row_id, None) or CodingProblemRecord(id=row_id)
+        row.position = position
+        row.data = problem.model_dump(mode="json")
+        rows.append(row)
+    space.coding_problems = rows

@@ -1,6 +1,8 @@
+import { Suspense, lazy } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 
 import { LogoMark } from "./components/Logo";
+import { Loading } from "./components/Status";
 import { AboutYouPage } from "./pages/AboutYouPage";
 import { CoursePage } from "./pages/CoursePage";
 import { CoursesPage } from "./pages/CoursesPage";
@@ -10,12 +12,17 @@ import { MockInterviewPage } from "./pages/MockInterviewPage";
 import { SetPage } from "./pages/SetPage";
 import { TrackPage } from "./pages/TrackPage";
 
+// The editor and its Python runner load only when a coding problem is opened.
+const CodingPage = lazy(() =>
+  import("./pages/CodingPage").then((module) => ({ default: module.CodingPage })),
+);
+
 export function App() {
   const { pathname } = useLocation();
   // Courses covers the home page and every course's pages.
   const section = pathname.startsWith("/about-you")
     ? "about-you"
-    : pathname.startsWith("/drills")
+    : ["/drills", "/mock", "/coding"].some((prefix) => pathname.startsWith(prefix))
       ? "drills"
       : "courses";
   const current = (name: typeof section) => (section === name ? "page" : undefined);
@@ -50,6 +57,14 @@ export function App() {
           <Route path="/about-you" element={<AboutYouPage />} />
           <Route path="/sets/:setId" element={<SetPage />} />
           <Route path="/mock/:interviewId" element={<MockInterviewPage />} />
+          <Route
+            path="/coding/:problemId"
+            element={
+              <Suspense fallback={<Loading error={null} />}>
+                <CodingPage />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<p className="muted">This page doesn't exist.</p>} />
         </Routes>
       </main>

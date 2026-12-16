@@ -4,6 +4,62 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-16: Coding problems, run in the browser
+
+Slice 2 of Phase 7: LeetCode-style practice. You write Python in an editor on the page, run it
+against the examples, then submit it against hidden tests.
+
+**The code runs in the candidate's browser, not on the server.** It runs in Pyodide (CPython
+compiled to WebAssembly) inside a web worker.
+- This removes the hardest item on the roadmap for this slice: a sandbox on the server for
+  untrusted code (no network, CPU and memory limits). Alfred never runs the code, so there is
+  nothing on the server to escape from.
+- The worker stops code that runs too long: after 5 seconds it is ended, and Python loads
+  again for the next run. An endless loop never freezes the page.
+- Pyodide comes from its CDN the first time (pinned to 314.0.8, Python 3.14), then from the
+  browser's cache. Measured in headless Chrome against the Docker app: the first run,
+  including the download, took 1.2 to 1.3 s; later runs 0.25 to 0.6 s.
+- The trade-off: the hidden tests and the reference solution are sent to the page, and the
+  server records whatever result the browser reports. This is practice on your own machine,
+  so hiding them would protect nothing. A shared leaderboard would need a server-side runner.
+
+**The harness is one Python file, used in two places** (`web/src/coding/harness.py`).
+- The worker runs it in Pyodide.
+- The Python tests run every reference solution through the same file. A problem whose
+  solution fails its own tests fails the suite, so it never reaches the app. They also check
+  that the starter code passes none of its cases.
+- It compares results exactly by default. `unordered` compares lists whose order doesn't
+  matter, and `float` allows a small tolerance. A tuple counts as a list, but `1` doesn't
+  count as `True`.
+- Each case gets fresh arguments, so a function that changes its input can't affect the
+  next case. Print output is kept per case.
+- Tracebacks show only the candidate's own lines, with the source line, as they would for a
+  file.
+
+**Ten original problems, one per pattern,** written here and committed, like the banks.
+- The patterns: hashing, two pointers, stack, sliding window, intervals, binary search, heap,
+  breadth-first search, topological sort and dynamic programming. Three are easy, seven
+  medium.
+- Each problem has its own premise (support tickets, gifts on a budget, warehouse robots)
+  and numbers, not a copy of a problem from a site.
+- Each has two examples with explanations, 6 or 7 hidden tests with the edge cases (empty
+  input, one item, no answer), 2 or 3 hints that go from a nudge to the method, a reference
+  solution and its complexity.
+- One problem file each in the track's `coding/` folder, listed in order in `track.toml`.
+  They live in SWE fundamentals.
+
+**What's kept:** each submission (code, outcome, cases passed) on the server. The draft in the
+editor is kept in the browser, so leaving the page loses nothing. A problem counts as solved
+once a submission passes every case.
+
+**Not built yet:**
+- Complexity feedback: the tests are small, so a slow solution still passes.
+- A review of the code by Haiku.
+- Spaced repetition per pattern.
+- More problems.
+
+---
+
 ## 2026-12-16: Mock design interviews
 
 Slice 3 of Phase 7. A mock interview is a chat with Alfred as the interviewer through seven

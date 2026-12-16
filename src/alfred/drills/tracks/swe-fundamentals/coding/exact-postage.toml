@@ -1,0 +1,72 @@
+title = "Fewest stamps"
+pattern = "dynamic_programming"
+difficulty = "medium"
+function = "fewest_stamps"
+complexity = "O(postage × stamp values) time, O(postage) extra space"
+statement = """
+A post office has stamps of a few values, with an unlimited supply of each. A parcel needs \
+exactly `postage` cents.
+
+Write `fewest_stamps(stamps, postage)`. Return the fewest stamps whose values add up to exactly \
+`postage`, or `-1` if no combination does. A postage of 0 needs no stamps.
+
+- `stamps` has between 1 and 12 distinct positive values.
+- `postage` is between 0 and 10,000.
+"""
+starter = """
+def fewest_stamps(stamps: list[int], postage: int) -> int:
+    ...
+"""
+solution = """
+def fewest_stamps(stamps: list[int], postage: int) -> int:
+    impossible = postage + 1
+    fewest = [0] + [impossible] * postage
+    for amount in range(1, postage + 1):
+        for stamp in stamps:
+            if stamp <= amount:
+                fewest[amount] = min(fewest[amount], fewest[amount - stamp] + 1)
+    return fewest[postage] if fewest[postage] != impossible else -1
+"""
+hints = [
+  "Taking the largest stamp that fits doesn't always work: try 15 cents with stamps of 1, 5 and 12.",
+  "If you knew the fewest stamps for every smaller amount, how would you get the answer for this one?",
+  "fewest[a] = 1 + the smallest fewest[a - s] over every stamp s that fits. Fill it in from 0 up to postage.",
+]
+
+[[examples]]
+args = [[1, 5, 12], 15]
+expected = 3
+explanation = "Three 5-cent stamps. Starting with the 12 would need 12 + 1 + 1 + 1, four stamps."
+
+[[examples]]
+args = [[4, 6], 9]
+expected = -1
+explanation = "Sums of 4 and 6 are always even."
+
+[[tests]]
+args = [[3], 0]
+expected = 0
+
+[[tests]]
+args = [[2], 3]
+expected = -1
+
+[[tests]]
+args = [[1], 7]
+expected = 7
+
+[[tests]]
+args = [[7, 3], 13]
+expected = 3
+
+[[tests]]
+args = [[9, 6, 5, 1], 11]
+expected = 2
+
+[[tests]]
+args = [[5, 10, 25], 30]
+expected = 2
+
+[[tests]]
+args = [[3, 7, 11], 9999]
+expected = 909

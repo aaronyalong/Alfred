@@ -65,7 +65,7 @@ which parses files and writes questions in the background. Both need Postgres.
 ```bash
 docker compose up -d db          # only Postgres, on localhost
 uv run alembic upgrade head      # create or update the tables
-uv run alfred drills             # load the built-in drill notes, question banks and interview problems
+uv run alfred drills             # load the built-in notes, question banks, interview and coding problems
 uv run alfred serve --reload     # the API, on http://127.0.0.1:8000 (docs at /docs)
 uv run alfred worker             # in a second terminal
 ```
