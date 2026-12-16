@@ -11,14 +11,14 @@ PDF = "application/pdf"
 
 
 def create_course(client: TestClient, name: str = "Cloud Computing") -> str:
-    response = client.post("/api/courses", json={"name": name})
+    response = client.post("/api/spaces", json={"name": name})
     assert response.status_code == 201
     return response.json()["id"]
 
 
 def upload(client: TestClient, course_id: str, path: Path, name: str = "lecture.pdf") -> Any:
     with path.open("rb") as f:
-        return client.post(f"/api/courses/{course_id}/documents", files={"file": (name, f, PDF)})
+        return client.post(f"/api/spaces/{course_id}/documents", files={"file": (name, f, PDF)})
 
 
 def ready_document(client: TestClient, worker: Worker, lecture: Path) -> tuple[str, str]:
@@ -31,7 +31,7 @@ def ready_document(client: TestClient, worker: Worker, lecture: Path) -> tuple[s
 
 def ready_set(client: TestClient, worker: Worker, lecture: Path) -> dict[str, Any]:
     course_id, document_id = ready_document(client, worker, lecture)
-    created = client.post(f"/api/courses/{course_id}/sets", json={"document_ids": [document_id]})
+    created = client.post(f"/api/spaces/{course_id}/sets", json={"document_ids": [document_id]})
     assert created.status_code == 202
     assert worker.run_next()
     return client.get(f"/api/sets/{created.json()['id']}").json()
@@ -40,13 +40,29 @@ def ready_set(client: TestClient, worker: Worker, lecture: Path) -> dict[str, An
 def test_courses_can_be_created_listed_and_deleted(client: TestClient) -> None:
     course_id = create_course(client, "  Cloud Computing  ")
 
-    courses = client.get("/api/courses").json()
+    courses = client.get("/api/spaces").json()
     assert [(c["name"], c["documents"], c["sets"]) for c in courses] == [("Cloud Computing", 0, 0)]
 
-    assert client.delete(f"/api/courses/{course_id}").status_code == 204
-    assert client.get("/api/courses").json() == []
-    assert client.get(f"/api/courses/{course_id}").status_code == 404
-    assert client.post("/api/courses", json={"name": " "}).status_code == 422
+    assert client.delete(f"/api/spaces/{course_id}").status_code == 204
+    assert client.get("/api/spaces").json() == []
+    assert client.get(f"/api/spaces/{course_id}").status_code == 404
+    assert client.post("/api/spaces", json={"name": " "}).status_code == 422
+
+
+def test_spaces_have_a_kind_and_can_be_listed_by_it(client: TestClient) -> None:
+    course_id = create_course(client)
+    personal = client.post("/api/spaces", json={"name": "About you", "kind": "personal"}).json()
+
+    assert client.get(f"/api/spaces/{course_id}").json()["kind"] == "course"  # the default
+    assert client.get(f"/api/spaces/{personal['id']}").json()["kind"] == "personal"
+
+    def names(kind: str) -> list[str]:
+        return [s["name"] for s in client.get("/api/spaces", params={"kind": kind}).json()]
+
+    assert names("course") == ["Cloud Computing"]
+    assert names("personal") == ["About you"]
+    assert len(client.get("/api/spaces").json()) == 2
+    assert client.post("/api/spaces", json={"name": "X", "kind": "hobby"}).status_code == 422
 
 
 def test_an_upload_is_queued_then_parsed_by_the_worker(
@@ -67,7 +83,7 @@ def test_an_upload_is_queued_then_parsed_by_the_worker(
 
     assert worker.run_next()
 
-    (document,) = client.get(f"/api/courses/{course_id}").json()["documents"]
+    (document,) = client.get(f"/api/spaces/{course_id}").json()["documents"]
     assert document["status"] == "ready"
     assert (document["format"], document["unit"], document["pages"]) == ("pdf", "page", 3)
     assert (document["topics"], document["flagged_pages"]) == (2, 1)  # the short title page
@@ -96,7 +112,7 @@ def test_uploads_that_are_not_course_files_are_refused(
     monkeypatch.setattr(api, "MAX_UPLOAD_BYTES", 4)
     assert upload(client, course_id, text).status_code == 413
 
-    assert client.get(f"/api/courses/{course_id}").json()["documents"] == []
+    assert client.get(f"/api/spaces/{course_id}").json()["documents"] == []
     assert not any(upload_dir.glob("*/*"))  # nothing was kept
 
 
@@ -108,7 +124,7 @@ def test_an_upload_far_over_the_limit_is_refused_from_its_declared_size(
     monkeypatch.setattr(api, "_CHUNK", 4)
 
     response = client.post(
-        f"/api/courses/{course_id}/documents", files={"file": ("big.pdf", b"x" * 500, PDF)}
+        f"/api/spaces/{course_id}/documents", files={"file": ("big.pdf", b"x" * 500, PDF)}
     )
 
     assert response.status_code == 413
@@ -129,7 +145,7 @@ def test_a_practice_set_is_generated_and_served_with_its_sources(
 ) -> None:
     course_id, document_id = ready_document(client, worker, lecture)
 
-    created = client.post(f"/api/courses/{course_id}/sets", json={"document_ids": [document_id]})
+    created = client.post(f"/api/spaces/{course_id}/sets", json={"document_ids": [document_id]})
 
     assert created.status_code == 202
     summary = created.json()
@@ -140,7 +156,7 @@ def test_a_practice_set_is_generated_and_served_with_its_sources(
 
     detail = client.get(f"/api/sets/{summary['id']}").json()
     assert (detail["status"], detail["questions"]) == ("ready", 2)  # the rejected one is hidden
-    assert detail["course_name"] == "Cloud Computing"
+    assert (detail["space_name"], detail["space_kind"]) == ("Cloud Computing", "course")
     multiple_choice, true_false = detail["items"]
     assert multiple_choice["type"] == "multiple_choice"
     assert (
@@ -156,7 +172,7 @@ def test_a_practice_set_is_generated_and_served_with_its_sources(
     }
     assert (true_false["type"], true_false["answer"]) == ("true_false", False)
 
-    (listed,) = client.get(f"/api/courses/{course_id}").json()["sets"]
+    (listed,) = client.get(f"/api/spaces/{course_id}").json()["sets"]
     assert (listed["questions"], listed["last_score"]) == (2, None)
 
 
@@ -168,7 +184,7 @@ def test_a_set_needs_ready_documents_from_its_own_course(
     still_queued = upload(client, course_id, lecture, name="week2.pdf").json()["id"]
 
     def create(course: str, **body: Any) -> int:
-        return client.post(f"/api/courses/{course}/sets", json=body).status_code
+        return client.post(f"/api/spaces/{course}/sets", json=body).status_code
 
     assert create(other_course, document_ids=[document_id]) == 422
     assert create(course_id, document_ids=[still_queued]) == 409
@@ -211,7 +227,7 @@ def test_an_attempt_is_graded_by_the_server(
 
 def test_an_attempt_needs_a_ready_set(client: TestClient, worker: Worker, lecture: Path) -> None:
     course_id, document_id = ready_document(client, worker, lecture)
-    queued = client.post(f"/api/courses/{course_id}/sets", json={"document_ids": [document_id]})
+    queued = client.post(f"/api/spaces/{course_id}/sets", json={"document_ids": [document_id]})
 
     response = client.post(f"/api/sets/{queued.json()['id']}/attempts", json={"answers": []})
 
@@ -239,10 +255,10 @@ def test_deleting_a_course_removes_everything_in_it(
     client: TestClient, worker: Worker, lecture: Path, upload_dir: Path
 ) -> None:
     practice = ready_set(client, worker, lecture)
-    course_id = practice["course_id"]
+    course_id = practice["space_id"]
     waiting = upload(client, course_id, lecture, name="week2.pdf").json()["id"]
 
-    assert client.delete(f"/api/courses/{course_id}").status_code == 204
+    assert client.delete(f"/api/spaces/{course_id}").status_code == 204
 
     assert client.get(f"/api/sets/{practice['id']}").status_code == 404
     assert not (upload_dir / waiting).exists()

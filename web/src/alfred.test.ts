@@ -1,8 +1,9 @@
-import type { CourseDetail, CourseSummary, DocumentOut } from "./api/client";
+import type { DocumentOut, SpaceDetail, SpaceSummary } from "./api/client";
 import { courseSuggestion, greeting, homeSuggestion, scoreRemark } from "./alfred";
 
-const summary = (over: Partial<CourseSummary>): CourseSummary => ({
+const summary = (over: Partial<SpaceSummary>): SpaceSummary => ({
   id: "c1",
+  kind: "course",
   name: "Cloud Computing",
   documents: 0,
   sets: 0,
@@ -13,8 +14,8 @@ const summary = (over: Partial<CourseSummary>): CourseSummary => ({
 const doc = (status: DocumentOut["status"], name = "Deck.pptx"): DocumentOut =>
   ({ id: name, name, status }) as DocumentOut;
 
-const course = (documents: DocumentOut[], sets = 0): CourseDetail =>
-  ({ id: "c1", name: "Cloud Computing", documents, sets: Array(sets).fill({}) }) as CourseDetail;
+const course = (documents: DocumentOut[], sets = 0): SpaceDetail =>
+  ({ id: "c1", name: "Cloud Computing", documents, sets: Array(sets).fill({}) }) as SpaceDetail;
 
 test("greeting follows the time of day", () => {
   expect(greeting(8)).toBe("Good morning");

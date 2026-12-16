@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StringConstraints
 
-from alfred.db.models import DocumentStatus, SetFormat, SetStatus
+from alfred.db.models import DocumentStatus, SetFormat, SetStatus, SpaceKind
 from alfred.ingest import SourceFormat, Unit
 from alfred.questions import Bloom
 
@@ -19,12 +19,14 @@ class _In(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class CourseIn(_In):
+class SpaceIn(_In):
     name: Name
+    kind: SpaceKind = SpaceKind.COURSE
 
 
-class CourseSummary(BaseModel):
+class SpaceSummary(BaseModel):
     id: uuid.UUID
+    kind: SpaceKind
     name: str
     documents: int
     sets: int
@@ -77,8 +79,9 @@ class SetSummary(BaseModel):
     created_at: datetime
 
 
-class CourseDetail(BaseModel):
+class SpaceDetail(BaseModel):
     id: uuid.UUID
+    kind: SpaceKind
     name: str
     documents: list[DocumentOut]
     sets: list[SetSummary]
@@ -124,8 +127,9 @@ QuestionOut = Annotated[MultipleChoiceOut | TrueFalseOut, Field(discriminator="t
 
 
 class SetDetail(SetSummary):
-    course_id: uuid.UUID
-    course_name: str
+    space_id: uuid.UUID
+    space_kind: SpaceKind  # the frontend links back to the space's page, which differs by kind
+    space_name: str
     # Empty until the set is ready. Answers are included: this is practice, not an exam.
     items: list[QuestionOut]
 

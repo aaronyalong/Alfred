@@ -17,8 +17,9 @@ const practiceSet: SetDetail = {
   questions: 2,
   last_score: null,
   created_at: "2026-11-21T10:00:00Z",
-  course_id: "c1",
-  course_name: "NLP",
+  space_id: "c1",
+  space_kind: "course",
+  space_name: "NLP",
   items: [multipleChoice, trueFalse],
 };
 

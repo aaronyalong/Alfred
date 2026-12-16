@@ -7,7 +7,6 @@ import pytest
 
 from alfred import jobs, uploads
 from alfred.db.models import (
-    Course,
     DocumentRecord,
     DocumentStatus,
     Job,
@@ -16,6 +15,7 @@ from alfred.db.models import (
     PracticeSet,
     SetFormat,
     SetStatus,
+    Space,
 )
 from alfred.db.session import Sessions
 from alfred.ingest import Engine
@@ -29,7 +29,7 @@ from tests.questions.test_generate import TOPICS
 def queue_upload(sessions: Sessions, upload_dir: Path, source: Path) -> uuid.UUID:
     """What the API does on upload: a document row, the stored file and an ingest job."""
     with sessions.begin() as session:
-        record = DocumentRecord(course=Course(name="Cloud"), name="lecture.pdf")
+        record = DocumentRecord(space=Space(name="Cloud"), name="lecture.pdf")
         session.add(record)
         session.flush()
         path = uploads.upload_path(upload_dir, record.id, record.name)
@@ -43,7 +43,7 @@ def queue_set(sessions: Sessions, document_id: uuid.UUID, **fields: object) -> u
     with sessions.begin() as session:
         document = session.get_one(DocumentRecord, document_id)
         values = {"count": 10, "format": SetFormat.MIXED, **fields}
-        record = PracticeSet(course=document.course, name="Set", documents=[document], **values)
+        record = PracticeSet(space=document.space, name="Set", documents=[document], **values)
         session.add(record)
         session.flush()
         jobs.enqueue(session, JobKind.GENERATE_SET, record.id)

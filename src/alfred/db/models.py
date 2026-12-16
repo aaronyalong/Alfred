@@ -27,6 +27,13 @@ from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
+class SpaceKind(StrEnum):
+    """What a study space is for. Each kind gets its own pages and question prompts."""
+
+    COURSE = "course"  # course files: slides, PDFs, notes
+    PERSONAL = "personal"  # "About you": a resume and project write-ups, for interviews
+
+
 class DocumentStatus(StrEnum):
     QUEUED = "queued"
     PARSING = "parsing"
@@ -94,18 +101,24 @@ class Base(DeclarativeBase):
     type_annotation_map = {datetime: UTCDateTime, dict[str, Any]: _Json, list[str]: _Json}  # noqa: RUF012
 
 
-class Course(Base):
-    __tablename__ = "courses"
+class Space(Base):
+    """A place to study: its documents, the practice sets made from them, and their attempts.
+    A course is one kind; the interview-prep kinds share the same tables."""
+
+    __tablename__ = "spaces"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    kind: Mapped[SpaceKind] = mapped_column(
+        _status(SpaceKind), default=SpaceKind.COURSE, server_default=SpaceKind.COURSE.value
+    )
     name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(default=now)
 
     documents: Mapped[list["DocumentRecord"]] = relationship(
-        back_populates="course", cascade="all, delete-orphan", order_by="DocumentRecord.created_at"
+        back_populates="space", cascade="all, delete-orphan", order_by="DocumentRecord.created_at"
     )
     sets: Mapped[list["PracticeSet"]] = relationship(
-        back_populates="course", cascade="all, delete-orphan", order_by="PracticeSet.created_at"
+        back_populates="space", cascade="all, delete-orphan", order_by="PracticeSet.created_at"
     )
 
 
@@ -115,8 +128,8 @@ class DocumentRecord(Base):
     __tablename__ = "documents"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    course_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("courses.id", ondelete="CASCADE"), index=True
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(255))  # the file name, as uploaded
     status: Mapped[DocumentStatus] = mapped_column(
@@ -135,7 +148,7 @@ class DocumentRecord(Base):
     cost_usd: Mapped[float | None]  # what reading it cost in model calls
     created_at: Mapped[datetime] = mapped_column(default=now)
 
-    course: Mapped[Course] = relationship(back_populates="documents")
+    space: Mapped[Space] = relationship(back_populates="documents")
 
 
 set_documents = Table(
@@ -147,13 +160,13 @@ set_documents = Table(
 
 
 class PracticeSet(Base):
-    """A request for questions from some of a course's documents, and its result."""
+    """A request for questions from some of a space's documents, and its result."""
 
     __tablename__ = "practice_sets"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    course_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("courses.id", ondelete="CASCADE"), index=True
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(200))
     status: Mapped[SetStatus] = mapped_column(_status(SetStatus), default=SetStatus.QUEUED)
@@ -163,7 +176,7 @@ class PracticeSet(Base):
     cost_usd: Mapped[float | None]
     created_at: Mapped[datetime] = mapped_column(default=now)
 
-    course: Mapped[Course] = relationship(back_populates="sets")
+    space: Mapped[Space] = relationship(back_populates="sets")
     documents: Mapped[list[DocumentRecord]] = relationship(
         secondary=set_documents, order_by="DocumentRecord.created_at"
     )

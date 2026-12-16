@@ -24,9 +24,6 @@ from alfred.api.schemas import (
     AnswerOut,
     AttemptIn,
     AttemptOut,
-    CourseDetail,
-    CourseIn,
-    CourseSummary,
     DocumentOut,
     DocumentPages,
     FlagIn,
@@ -38,19 +35,23 @@ from alfred.api.schemas import (
     SetIn,
     SetSummary,
     SourceOut,
+    SpaceDetail,
+    SpaceIn,
+    SpaceSummary,
     TrueFalseOut,
 )
 from alfred.config import get_settings
 from alfred.db.models import (
     Answer,
     Attempt,
-    Course,
     DocumentRecord,
     DocumentStatus,
     JobKind,
     PracticeSet,
     QuestionRecord,
     SetStatus,
+    Space,
+    SpaceKind,
     now,
 )
 from alfred.db.session import Sessions, make_sessions
@@ -127,7 +128,7 @@ def _too_large() -> str:
     return f"The file is larger than the {MAX_UPLOAD_BYTES // _CHUNK} MB limit."
 
 
-# --- Courses ---------------------------------------------------------------------------------
+# --- Spaces ---------------------------------------------------------------------------------
 
 
 @router.get("/health")
@@ -136,53 +137,63 @@ def health(db: Db) -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/courses")
-def list_courses(db: Db) -> list[CourseSummary]:
-    courses = db.scalars(
-        select(Course)
-        .options(selectinload(Course.documents), selectinload(Course.sets))
-        .order_by(Course.created_at)
+@router.get("/spaces")
+def list_spaces(db: Db, kind: SpaceKind | None = None) -> list[SpaceSummary]:
+    """All study spaces, oldest first; with `kind`, only spaces of that kind."""
+    query = (
+        select(Space)
+        .options(selectinload(Space.documents), selectinload(Space.sets))
+        .order_by(Space.created_at)
     )
+    if kind is not None:
+        query = query.where(Space.kind == kind)
     return [
-        CourseSummary(
-            id=c.id,
-            name=c.name,
-            documents=len(c.documents),
-            sets=len(c.sets),
-            created_at=c.created_at,
+        SpaceSummary(
+            id=s.id,
+            kind=s.kind,
+            name=s.name,
+            documents=len(s.documents),
+            sets=len(s.sets),
+            created_at=s.created_at,
         )
-        for c in courses
+        for s in db.scalars(query)
     ]
 
 
-@router.post("/courses", status_code=status.HTTP_201_CREATED)
-def create_course(body: CourseIn, db: Db) -> CourseSummary:
-    course = Course(name=body.name)
-    db.add(course)
+@router.post("/spaces", status_code=status.HTTP_201_CREATED)
+def create_space(body: SpaceIn, db: Db) -> SpaceSummary:
+    space = Space(kind=body.kind, name=body.name)
+    db.add(space)
     db.commit()
-    return CourseSummary(
-        id=course.id, name=course.name, documents=0, sets=0, created_at=course.created_at
+    return SpaceSummary(
+        id=space.id,
+        kind=space.kind,
+        name=space.name,
+        documents=0,
+        sets=0,
+        created_at=space.created_at,
     )
 
 
-@router.get("/courses/{course_id}")
-def get_course(course_id: uuid.UUID, db: Db) -> CourseDetail:
-    course = _get(db, Course, course_id)
-    counts = _question_counts(db, [s.id for s in course.sets])
-    return CourseDetail(
-        id=course.id,
-        name=course.name,
-        documents=[_document_out(d) for d in course.documents],
-        sets=[SetSummary(**_set_summary(s, counts.get(s.id, 0))) for s in course.sets],
+@router.get("/spaces/{space_id}")
+def get_space(space_id: uuid.UUID, db: Db) -> SpaceDetail:
+    space = _get(db, Space, space_id)
+    counts = _question_counts(db, [s.id for s in space.sets])
+    return SpaceDetail(
+        id=space.id,
+        kind=space.kind,
+        name=space.name,
+        documents=[_document_out(d) for d in space.documents],
+        sets=[SetSummary(**_set_summary(s, counts.get(s.id, 0))) for s in space.sets],
     )
 
 
-@router.delete("/courses/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_course(course_id: uuid.UUID, db: Db, request: Request) -> None:
-    """Deletes the course with its documents, practice sets and attempts."""
-    course = _get(db, Course, course_id)
-    document_ids = [d.id for d in course.documents]
-    db.delete(course)
+@router.delete("/spaces/{space_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_space(space_id: uuid.UUID, db: Db, request: Request) -> None:
+    """Deletes the space with its documents, practice sets and attempts."""
+    space = _get(db, Space, space_id)
+    document_ids = [d.id for d in space.documents]
+    db.delete(space)
     db.commit()
     for document_id in document_ids:  # uploads still waiting to be parsed
         uploads.discard(request.app.state.upload_dir, document_id)
@@ -191,13 +202,11 @@ def delete_course(course_id: uuid.UUID, db: Db, request: Request) -> None:
 # --- Documents -------------------------------------------------------------------------------
 
 
-@router.post("/courses/{course_id}/documents", status_code=status.HTTP_202_ACCEPTED)
-def upload_document(
-    course_id: uuid.UUID, file: UploadFile, db: Db, request: Request
-) -> DocumentOut:
-    """Stores the file and queues it for parsing. Poll the course to follow its status."""
-    course = _get(db, Course, course_id)
-    record = DocumentRecord(course=course, name=uploads.safe_name(file.filename))
+@router.post("/spaces/{space_id}/documents", status_code=status.HTTP_202_ACCEPTED)
+def upload_document(space_id: uuid.UUID, file: UploadFile, db: Db, request: Request) -> DocumentOut:
+    """Stores the file and queues it for parsing. Poll the space to follow its status."""
+    space = _get(db, Space, space_id)
+    record = DocumentRecord(space=space, name=uploads.safe_name(file.filename))
     db.add(record)
     db.flush()  # assigns the id that names the upload's folder
 
@@ -250,21 +259,21 @@ def get_document_pages(document_id: uuid.UUID, db: Db) -> DocumentPages:
 # --- Practice sets ---------------------------------------------------------------------------
 
 
-@router.post("/courses/{course_id}/sets", status_code=status.HTTP_202_ACCEPTED)
-def create_set(course_id: uuid.UUID, body: SetIn, db: Db) -> SetSummary:
+@router.post("/spaces/{space_id}/sets", status_code=status.HTTP_202_ACCEPTED)
+def create_set(space_id: uuid.UUID, body: SetIn, db: Db) -> SetSummary:
     """Queues question generation. Poll the set to follow its status."""
-    course = _get(db, Course, course_id)
+    space = _get(db, Space, space_id)
     chosen = set(body.document_ids)
-    documents = [d for d in course.documents if d.id in chosen]
+    documents = [d for d in space.documents if d.id in chosen]
     if len(documents) != len(chosen):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "A chosen document is not in this course."
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "A chosen document is not in this space."
         )
     if waiting := [d.name for d in documents if d.status is not DocumentStatus.READY]:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Not ready yet: {', '.join(waiting)}")
 
     record = PracticeSet(
-        course=course,
+        space=space,
         name=body.name or _default_name(documents),
         count=body.count,
         format=body.format,
@@ -289,8 +298,9 @@ def get_set(set_id: uuid.UUID, db: Db) -> SetDetail:
     items = _question_outs(record)
     return SetDetail(
         **_set_summary(record, len(items)),
-        course_id=record.course_id,
-        course_name=record.course.name,
+        space_id=record.space_id,
+        space_kind=record.space.kind,
+        space_name=record.space.name,
         items=items,
     )
 

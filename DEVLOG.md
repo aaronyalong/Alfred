@@ -4,6 +4,52 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-15: Interview prep: decisions, and courses become study spaces
+
+Alfred is growing from course practice into interview prep (AI engineering and SWE). Four
+decisions came first.
+
+**1. Where interview questions come from.** The citation check (every question quotes the
+page it came from) is what keeps questions honest, and a general topic like "consistent
+hashing" has no page to quote. So the two sources are handled differently:
+- **Your own documents** (resume, project write-ups, a job description) are documents like
+  course files: questions quote them, and the existing check applies unchanged.
+- **Topic drills** (system design, AI engineering, SWE fundamentals) come from a curated
+  topic list. In place of the citation check, a second model call answers each question
+  without the answer key, and questions where it disagrees are dropped or rewritten. This
+  is the Phase 4 verifier, built earlier than planned. It will check course questions too.
+
+**2. "About you" comes first.** A personal interviewer that asks about your resume and the
+design decisions in your projects, with follow-ups. Its sources can be cited, so it doesn't
+wait for the verifier. Answers are typed, not multiple choice, so grading them needs a model
+call with its own hand-scored eval set.
+
+**3. Original coding problems only.** None are copied from LeetCode or other sites. Problems
+are generated per pattern (two pointers, BFS, ...), and kept only if their reference solution
+passes their own tests.
+
+**4. Data model: a course is one kind of study space.** Done in this change:
+- `courses` is now `spaces`, with a `kind` column: `course`, or `personal` for "About you".
+  Topic tracks will be another kind. Documents, practice sets, questions and attempts belong
+  to a space, so every kind gets upload, parsing, generation, quizzes and scores for free.
+- The API moved from `/api/courses` to `/api/spaces`. `GET /api/spaces?kind=course` lists
+  one kind. A practice set reports `space_kind`, so the quiz links back to the right page.
+- The page addresses stay as they were (`/courses/...`), since that's what users see. A
+  personal space will live at `/about-you`: there is one per person, so it needs no id.
+- The migration renames in place (table, columns, indexes), so existing courses keep their
+  documents, sets and scores, with kind `course`. It uses plain `ALTER` statements, which
+  Postgres and SQLite both run without Alembic's table-copying batch mode.
+
+Renaming was the larger change, compared with adding a `kind` column to `courses`. It was
+cheapest now, with one user and no deployment, and it avoids code like
+`course.kind == "personal"` for good.
+
+**Checked:** 139 backend tests on SQLite. The web tests also ran on Postgres 17 (32 passed),
+including the migration round trip. The upgrade ran on the local Docker database: the Cloud
+Computing course kept its 2 documents and 2 sets.
+
+---
+
 ## 2026-12-15: Questions on diagrams
 
 **Problem:** no generated question used a diagram. The prompt told the model to prefer facts

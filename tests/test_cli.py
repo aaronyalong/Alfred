@@ -68,5 +68,5 @@ def test_openapi_prints_the_api_schema_the_frontend_types_come_from(
     assert main(["openapi"]) == 0
 
     schema = json.loads(capsys.readouterr().out)
-    assert "/api/courses/{course_id}/documents" in schema["paths"]
+    assert "/api/spaces/{space_id}/documents" in schema["paths"]
     assert "SetDetail" in schema["components"]["schemas"]

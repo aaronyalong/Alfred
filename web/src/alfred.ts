@@ -1,6 +1,6 @@
 // What Alfred says, worked out from data the app already has. No React in here, so it can be
 // tested directly. Alfred only says what is true now: no made-up streaks or due counts.
-import type { CourseDetail, CourseSummary } from "./api/client";
+import type { SpaceDetail, SpaceSummary } from "./api/client";
 import { plural } from "./quiz";
 
 export interface Suggestion {
@@ -17,7 +17,7 @@ export function greeting(hour: number): string {
 }
 
 /** The home page: where to go next across all courses. */
-export function homeSuggestion(courses: CourseSummary[]): Suggestion {
+export function homeSuggestion(courses: SpaceSummary[]): Suggestion {
   if (courses.length === 0) {
     return {
       line: "I turn your course files into practice questions, each tied to the page it came from. Create a course to start.",
@@ -45,7 +45,7 @@ export function homeSuggestion(courses: CourseSummary[]): Suggestion {
 }
 
 /** The course page: what Alfred is doing with this course, or what to do next. */
-export function courseSuggestion(course: CourseDetail): Suggestion {
+export function courseSuggestion(course: SpaceDetail): Suggestion {
   const reading = course.documents.find((d) => d.status === "queued" || d.status === "parsing");
   if (reading) {
     return { line: `I'm reading ${reading.name}. This page updates when I'm done.` };

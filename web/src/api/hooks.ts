@@ -3,21 +3,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
-import type { CourseDetail, Given, SetDetail, SetIn } from "./client";
+import type { Given, SetDetail, SetIn, SpaceDetail, SpaceKind } from "./client";
 
 const POLL_MS = 2000;
 
 const keys = {
-  courses: ["courses"] as const,
-  course: (id: string) => ["courses", id] as const,
+  spaces: (kind: SpaceKind) => ["spaces", { kind }] as const,
+  space: (id: string) => ["spaces", id] as const,
+  allSpaces: ["spaces"] as const,
   pages: (id: string) => ["documents", id, "pages"] as const,
   set: (id: string) => ["sets", id] as const,
 };
 
-export function isWorking(course: CourseDetail): boolean {
+export function isWorking(space: SpaceDetail): boolean {
   return (
-    course.documents.some((d) => d.status === "queued" || d.status === "parsing") ||
-    course.sets.some((s) => s.status === "queued" || s.status === "generating")
+    space.documents.some((d) => d.status === "queued" || d.status === "parsing") ||
+    space.sets.some((s) => s.status === "queued" || s.status === "generating")
   );
 }
 
@@ -25,49 +26,50 @@ export function isPending(set: SetDetail): boolean {
   return set.status === "queued" || set.status === "generating";
 }
 
-export function useCourses() {
+export function useSpaces(kind: SpaceKind) {
   return useQuery({
-    queryKey: keys.courses,
-    queryFn: async () => unwrap(await api.GET("/api/courses")),
+    queryKey: keys.spaces(kind),
+    queryFn: async () => unwrap(await api.GET("/api/spaces", { params: { query: { kind } } })),
   });
 }
 
-export function useCourse(id: string) {
+export function useSpace(id: string) {
   return useQuery({
-    queryKey: keys.course(id),
+    queryKey: keys.space(id),
     queryFn: async () =>
-      unwrap(await api.GET("/api/courses/{course_id}", { params: { path: { course_id: id } } })),
+      unwrap(await api.GET("/api/spaces/{space_id}", { params: { path: { space_id: id } } })),
     refetchInterval: (query) => (query.state.data && isWorking(query.state.data) ? POLL_MS : false),
   });
 }
 
-export function useCreateCourse() {
+export function useCreateSpace(kind: SpaceKind) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (name: string) => unwrap(await api.POST("/api/courses", { body: { name } })),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.courses }),
+    mutationFn: async (name: string) =>
+      unwrap(await api.POST("/api/spaces", { body: { name, kind } })),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.spaces(kind) }),
   });
 }
 
-export function useDeleteCourse() {
+export function useDeleteSpace() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) =>
-      unwrap(await api.DELETE("/api/courses/{course_id}", { params: { path: { course_id: id } } })),
+      unwrap(await api.DELETE("/api/spaces/{space_id}", { params: { path: { space_id: id } } })),
     onSuccess: (_, id) => {
-      client.removeQueries({ queryKey: keys.course(id) });
-      return client.invalidateQueries({ queryKey: keys.courses });
+      client.removeQueries({ queryKey: keys.space(id) });
+      return client.invalidateQueries({ queryKey: keys.allSpaces });
     },
   });
 }
 
-export function useUploadDocument(courseId: string) {
+export function useUploadDocument(spaceId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (file: File) =>
       unwrap(
-        await api.POST("/api/courses/{course_id}/documents", {
-          params: { path: { course_id: courseId } },
+        await api.POST("/api/spaces/{space_id}/documents", {
+          params: { path: { space_id: spaceId } },
           // The schema describes the upload as a string field; it is sent as a form file.
           body: { file: "" },
           bodySerializer: () => {
@@ -77,7 +79,7 @@ export function useUploadDocument(courseId: string) {
           },
         }),
       ),
-    onSettled: () => client.invalidateQueries({ queryKey: keys.course(courseId) }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.space(spaceId) }),
   });
 }
 
@@ -95,17 +97,17 @@ export function useDocumentPages(documentId: string | null) {
   });
 }
 
-export function useCreateSet(courseId: string) {
+export function useCreateSet(spaceId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (body: SetIn) =>
       unwrap(
-        await api.POST("/api/courses/{course_id}/sets", {
-          params: { path: { course_id: courseId } },
+        await api.POST("/api/spaces/{space_id}/sets", {
+          params: { path: { space_id: spaceId } },
           body,
         }),
       ),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.course(courseId) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.space(spaceId) }),
   });
 }
 
@@ -133,8 +135,8 @@ export function useSubmitAttempt(set: SetDetail) {
           },
         }),
       ),
-    // The course page shows each set's latest score.
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.course(set.course_id) }),
+    // The space's page shows each set's latest score.
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.space(set.space_id) }),
   });
 }
 

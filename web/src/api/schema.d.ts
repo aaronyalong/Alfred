@@ -21,46 +21,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/courses": {
+    "/api/spaces": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Courses */
-        get: operations["list_courses_api_courses_get"];
+        /**
+         * List Spaces
+         * @description All study spaces, oldest first; with `kind`, only spaces of that kind.
+         */
+        get: operations["list_spaces_api_spaces_get"];
         put?: never;
-        /** Create Course */
-        post: operations["create_course_api_courses_post"];
+        /** Create Space */
+        post: operations["create_space_api_spaces_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/courses/{course_id}": {
+    "/api/spaces/{space_id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get Course */
-        get: operations["get_course_api_courses__course_id__get"];
+        /** Get Space */
+        get: operations["get_space_api_spaces__space_id__get"];
         put?: never;
         post?: never;
         /**
-         * Delete Course
-         * @description Deletes the course with its documents, practice sets and attempts.
+         * Delete Space
+         * @description Deletes the space with its documents, practice sets and attempts.
          */
-        delete: operations["delete_course_api_courses__course_id__delete"];
+        delete: operations["delete_space_api_spaces__space_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/courses/{course_id}/documents": {
+    "/api/spaces/{space_id}/documents": {
         parameters: {
             query?: never;
             header?: never;
@@ -71,9 +74,9 @@ export interface paths {
         put?: never;
         /**
          * Upload Document
-         * @description Stores the file and queues it for parsing. Poll the course to follow its status.
+         * @description Stores the file and queues it for parsing. Poll the space to follow its status.
          */
-        post: operations["upload_document_api_courses__course_id__documents_post"];
+        post: operations["upload_document_api_spaces__space_id__documents_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -97,7 +100,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/courses/{course_id}/sets": {
+    "/api/spaces/{space_id}/sets": {
         parameters: {
             query?: never;
             header?: never;
@@ -110,7 +113,7 @@ export interface paths {
          * Create Set
          * @description Queues question generation. Poll the set to follow its status.
          */
-        post: operations["create_set_api_courses__course_id__sets_post"];
+        post: operations["create_set_api_spaces__space_id__sets_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -226,48 +229,10 @@ export interface components {
          * @enum {string}
          */
         Bloom: "remember" | "understand_apply" | "analyze_evaluate";
-        /** Body_upload_document_api_courses__course_id__documents_post */
-        Body_upload_document_api_courses__course_id__documents_post: {
+        /** Body_upload_document_api_spaces__space_id__documents_post */
+        Body_upload_document_api_spaces__space_id__documents_post: {
             /** File */
             file: string;
-        };
-        /** CourseDetail */
-        CourseDetail: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Documents */
-            documents: components["schemas"]["DocumentOut"][];
-            /** Sets */
-            sets: components["schemas"]["SetSummary"][];
-        };
-        /** CourseIn */
-        CourseIn: {
-            /** Name */
-            name: string;
-        };
-        /** CourseSummary */
-        CourseSummary: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Documents */
-            documents: number;
-            /** Sets */
-            sets: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
         };
         /** DocumentOut */
         DocumentOut: {
@@ -393,12 +358,13 @@ export interface components {
              */
             created_at: string;
             /**
-             * Course Id
+             * Space Id
              * Format: uuid
              */
-            course_id: string;
-            /** Course Name */
-            course_name: string;
+            space_id: string;
+            space_kind: components["schemas"]["SpaceKind"];
+            /** Space Name */
+            space_name: string;
             /** Items */
             items: (components["schemas"]["MultipleChoiceOut"] | components["schemas"]["TrueFalseOut"])[];
         };
@@ -469,6 +435,54 @@ export interface components {
             page: number;
             /** Quote */
             quote: string;
+        };
+        /** SpaceDetail */
+        SpaceDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SpaceKind"];
+            /** Name */
+            name: string;
+            /** Documents */
+            documents: components["schemas"]["DocumentOut"][];
+            /** Sets */
+            sets: components["schemas"]["SetSummary"][];
+        };
+        /** SpaceIn */
+        SpaceIn: {
+            /** Name */
+            name: string;
+            /** @default course */
+            kind: components["schemas"]["SpaceKind"];
+        };
+        /**
+         * SpaceKind
+         * @description What a study space is for. Each kind gets its own pages and question prompts.
+         * @enum {string}
+         */
+        SpaceKind: "course" | "personal";
+        /** SpaceSummary */
+        SpaceSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SpaceKind"];
+            /** Name */
+            name: string;
+            /** Documents */
+            documents: number;
+            /** Sets */
+            sets: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** TrueFalseOut */
         TrueFalseOut: {
@@ -545,9 +559,11 @@ export interface operations {
             };
         };
     };
-    list_courses_api_courses_get: {
+    list_spaces_api_spaces_get: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: components["schemas"]["SpaceKind"] | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -560,12 +576,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CourseSummary"][];
+                    "application/json": components["schemas"]["SpaceSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
-    create_course_api_courses_post: {
+    create_space_api_spaces_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -574,7 +599,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CourseIn"];
+                "application/json": components["schemas"]["SpaceIn"];
             };
         };
         responses: {
@@ -584,7 +609,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CourseSummary"];
+                    "application/json": components["schemas"]["SpaceSummary"];
                 };
             };
             /** @description Validation Error */
@@ -598,12 +623,12 @@ export interface operations {
             };
         };
     };
-    get_course_api_courses__course_id__get: {
+    get_space_api_spaces__space_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                course_id: string;
+                space_id: string;
             };
             cookie?: never;
         };
@@ -615,7 +640,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CourseDetail"];
+                    "application/json": components["schemas"]["SpaceDetail"];
                 };
             };
             /** @description Validation Error */
@@ -629,12 +654,12 @@ export interface operations {
             };
         };
     };
-    delete_course_api_courses__course_id__delete: {
+    delete_space_api_spaces__space_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                course_id: string;
+                space_id: string;
             };
             cookie?: never;
         };
@@ -658,18 +683,18 @@ export interface operations {
             };
         };
     };
-    upload_document_api_courses__course_id__documents_post: {
+    upload_document_api_spaces__space_id__documents_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                course_id: string;
+                space_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_upload_document_api_courses__course_id__documents_post"];
+                "multipart/form-data": components["schemas"]["Body_upload_document_api_spaces__space_id__documents_post"];
             };
         };
         responses: {
@@ -724,12 +749,12 @@ export interface operations {
             };
         };
     };
-    create_set_api_courses__course_id__sets_post: {
+    create_set_api_spaces__space_id__sets_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                course_id: string;
+                space_id: string;
             };
             cookie?: never;
         };

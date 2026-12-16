@@ -2,7 +2,7 @@ import { type DragEvent, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import type { DocumentOut, SetSummary } from "../api/client";
-import { useCourse, useDeleteCourse, useDocumentPages, useUploadDocument } from "../api/hooks";
+import { useDeleteSpace, useDocumentPages, useSpace, useUploadDocument } from "../api/hooks";
 import { courseSuggestion } from "../alfred";
 import { AlfredSays } from "../components/Alfred";
 import { UploadIcon } from "../components/icons";
@@ -11,7 +11,7 @@ import { FORMAT_LABELS, percent, plural } from "../quiz";
 
 export function CoursePage() {
   const { courseId = "" } = useParams();
-  const course = useCourse(courseId);
+  const course = useSpace(courseId);
   const [previewId, setPreviewId] = useState<string | null>(null);
 
   if (!course.data) return <Loading error={course.error} />;
@@ -331,7 +331,7 @@ function SetStatus({ set }: { set: SetSummary }) {
 }
 
 function DeleteCourse({ courseId, name }: { courseId: string; name: string }) {
-  const remove = useDeleteCourse();
+  const remove = useDeleteSpace();
   const navigate = useNavigate();
 
   function confirmAndDelete() {

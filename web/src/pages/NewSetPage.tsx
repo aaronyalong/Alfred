@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import type { SetFormat } from "../api/client";
-import { useCourse, useCreateSet } from "../api/hooks";
+import { useCreateSet, useSpace } from "../api/hooks";
 import { ErrorNote, Loading } from "../components/Status";
 import { plural } from "../quiz";
 
@@ -17,7 +17,7 @@ const MAX = 50; // the API's limit
 
 export function NewSetPage() {
   const { courseId = "" } = useParams();
-  const course = useCourse(courseId);
+  const course = useSpace(courseId);
   const create = useCreateSet(courseId);
   const navigate = useNavigate();
   // Documents are chosen by default; this holds the ones the student unticked.

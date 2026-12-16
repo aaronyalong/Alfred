@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import type { AttemptOut, Given, Question, SetDetail } from "../api/client";
 import { isPending, useFlagQuestion, usePracticeSet, useSubmitAttempt } from "../api/hooks";
 import { scoreRemark } from "../alfred";
+import { spacePath } from "../paths";
 import { AlfredCore, AlfredSays } from "../components/Alfred";
 import { CheckIcon, CrossIcon, FlagIcon, PendingIcon, SpinnerIcon } from "../components/icons";
 import { ErrorNote, Loading } from "../components/Status";
@@ -57,7 +58,7 @@ function Generating({ set }: { set: SetDetail }) {
           </li>
         ))}
       </ol>
-      <Link to={`/courses/${set.course_id}`}>Back to {set.course_name}</Link>
+      <Link to={spacePath(set.space_kind, set.space_id)}>Back to {set.space_name}</Link>
     </div>
   );
 }
@@ -70,10 +71,13 @@ function Failed({ set }: { set: SetDetail }) {
         {set.error ?? "No questions were written."}
       </p>
       <div className="row" style={{ justifyContent: "flex-start" }}>
-        <Link to={`/courses/${set.course_id}/new`} className="button button-primary">
+        <Link
+          to={`${spacePath(set.space_kind, set.space_id)}/new`}
+          className="button button-primary"
+        >
           Try again
         </Link>
-        <Link to={`/courses/${set.course_id}`}>Back to {set.course_name}</Link>
+        <Link to={spacePath(set.space_kind, set.space_id)}>Back to {set.space_name}</Link>
       </div>
     </div>
   );
@@ -109,7 +113,7 @@ function Quiz({ set }: { set: SetDetail }) {
             Question {index + 1} of {total}
           </span>
           <span>
-            {set.course_name} / {set.name}
+            {set.space_name} / {set.name}
           </span>
         </div>
         {/* One segment per question: green right, orange wrong, white the current one. */}
@@ -251,7 +255,10 @@ function Results({
             <button type="button" className="button" onClick={onRetake}>
               Take it again
             </button>
-            <Link to={`/courses/${set.course_id}/new`} className="button button-primary">
+            <Link
+              to={`${spacePath(set.space_kind, set.space_id)}/new`}
+              className="button button-primary"
+            >
               New practice set
             </Link>
           </div>
@@ -292,7 +299,7 @@ function Results({
         })}
       </div>
 
-      <Link to={`/courses/${set.course_id}`}>Back to {set.course_name}</Link>
+      <Link to={spacePath(set.space_kind, set.space_id)}>Back to {set.space_name}</Link>
     </div>
   );
 }

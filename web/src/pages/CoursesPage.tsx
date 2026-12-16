@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import type { CourseSummary } from "../api/client";
-import { useCourses, useCreateCourse } from "../api/hooks";
+import type { SpaceSummary } from "../api/client";
+import { useCreateSpace, useSpaces } from "../api/hooks";
 import { greeting, homeSuggestion } from "../alfred";
 import { AlfredCore } from "../components/Alfred";
 import { ErrorNote, Loading } from "../components/Status";
@@ -10,7 +10,7 @@ import { plural } from "../quiz";
 
 /** Home: Alfred in the middle, saying what to do next, then the courses. */
 export function CoursesPage() {
-  const courses = useCourses();
+  const courses = useSpaces("course");
   const [adding, setAdding] = useState(false);
   const suggestion = courses.data ? homeSuggestion(courses.data) : null;
 
@@ -67,7 +67,7 @@ export function CoursesPage() {
   );
 }
 
-function describe(course: CourseSummary): string {
+function describe(course: SpaceSummary): string {
   if (course.documents === 0) return "no documents yet";
   const sets = course.sets === 0 ? "no practice yet" : plural(course.sets, "practice set");
   return `${plural(course.documents, "document")} · ${sets}`;
@@ -75,7 +75,7 @@ function describe(course: CourseSummary): string {
 
 function NewCourseForm({ onCancel }: { onCancel: () => void }) {
   const [name, setName] = useState("");
-  const create = useCreateCourse();
+  const create = useCreateSpace("course");
   const navigate = useNavigate();
 
   function submit(event: FormEvent) {
