@@ -2,11 +2,18 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { FeedbackOut, InterviewQuestion, Rating, SetDetail } from "../api/client";
-import { useAnswerQuestion, useResponse } from "../api/hooks";
+import { useAnswerQuestion, useRefreshSet, useResponse } from "../api/hooks";
 import { AlfredSays } from "../components/Alfred";
 import { CheckIcon, CrossIcon, SpinnerIcon } from "../components/icons";
 import { ErrorNote, Pill } from "../components/Status";
-import { KIND_LABELS, RATING_LABELS, lengthNote, roundRemark, segmentClass } from "../interview";
+import {
+  KIND_LABELS,
+  LAST_TIME,
+  RATING_LABELS,
+  lengthNote,
+  roundRemark,
+  segmentClass,
+} from "../interview";
 import { spacePath } from "../paths";
 import { describeSource } from "../quiz";
 
@@ -22,7 +29,11 @@ export function InterviewRound({ set }: { set: SetDetail }) {
   const question = questions[index];
 
   if (!question) {
-    return <Summary set={set} questions={questions} outcomes={outcomes} />;
+    const retake = () => {
+      setOutcomes({});
+      setIndex(0);
+    };
+    return <Summary set={set} questions={questions} outcomes={outcomes} onRetake={retake} />;
   }
   const outcome = outcomes[question.id];
   const record = (result: Outcome) => setOutcomes({ ...outcomes, [question.id]: result });
@@ -100,7 +111,14 @@ function QuestionCard({
 
   return (
     <div className="card question-card">
-      <span className="eyebrow">{KIND_LABELS[question.kind]}</span>
+      <div className="row">
+        <span className="eyebrow">{KIND_LABELS[question.kind]}</span>
+        {responseId === null && question.last_rating && (
+          <span className={`small mono last-time rating-${question.last_rating}`}>
+            {LAST_TIME[question.last_rating]}
+          </span>
+        )}
+      </div>
       <h2 className="stem">{question.question}</h2>
 
       {responseId === null ? (
@@ -221,12 +239,19 @@ function Summary({
   set,
   questions,
   outcomes,
+  onRetake,
 }: {
   set: SetDetail;
   questions: InterviewQuestion[];
   outcomes: Record<string, Outcome>;
+  onRetake: () => void;
 }) {
   const results = questions.map((q) => outcomes[q.id] ?? "skipped");
+  const refresh = useRefreshSet(set.id);
+  // The ratings just given become each question's "last time" for a retake.
+  useEffect(() => {
+    void refresh();
+  }, []); // once, when the round ends
   return (
     <div className="reading stack">
       <div className="card card-pad stack score-card">
@@ -237,7 +262,10 @@ function Summary({
         <AlfredSays>
           <p className="alfred-line">{roundRemark(results)}</p>
         </AlfredSays>
-        <div className="row-end">
+        <div className="actions">
+          <button type="button" className="button" onClick={onRetake}>
+            Retake this round
+          </button>
           <Link to={spacePath(set.space_kind, set.space_id)} className="button button-primary">
             Back to {set.space_name}
           </Link>

@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
+import anthropic
 import pytest
 
 from alfred.ingest import Block, BlockKind, Document, Page, SourceFormat, Unit
@@ -9,6 +11,7 @@ from alfred.llm import DiskCache
 from alfred.questions import MultipleChoice, TrueFalse
 from alfred.questions.generate import GenerationError, Generator, render_document
 from tests.fake_claude import FakeClaude
+from tests.test_llm import CREDIT, _api_error
 
 SLIDE_2 = "A VPC is a logically isolated section of the AWS cloud."
 SLIDE_3 = "Security groups act as virtual firewalls for EC2 instances."
@@ -174,3 +177,15 @@ def test_transcribed_diagrams_are_marked_and_still_quotable() -> None:
     assert f"{SLIDE_2}\n\n<diagram>\n{diagram}\n</diagram>" in text
     # The citation check reads the page's own text, so the tags can't break a quote.
     assert "<diagram>" not in document.page(1).text
+
+
+def test_an_empty_balance_is_explained_not_dumped() -> None:
+    def out_of_credit(**_: Any) -> Any:
+        raise _api_error(anthropic.BadRequestError, 400, CREDIT)
+
+    messages = SimpleNamespace(create=out_of_credit, stream=out_of_credit)
+    client = cast(anthropic.Anthropic, SimpleNamespace(beta=SimpleNamespace(messages=messages)))
+
+    with pytest.raises(GenerationError) as error:
+        Generator(client).topic_map(deck())
+    assert str(error.value).startswith("The Anthropic account is out of credit.")

@@ -47,7 +47,14 @@ function SetStatus({ set }: { set: SetSummary }) {
     case "generating":
       return <Pill tone="wait">Writing questions…</Pill>;
     case "ready":
-      if (set.format === "interview") return <span className="muted small">Ready</span>;
+      if (set.format === "interview")
+        return set.answered === 0 ? (
+          <span className="muted small">Not taken yet</span>
+        ) : (
+          <span className="muted small">
+            {set.answered} of {set.questions} answered
+          </span>
+        );
       return set.last_score ? (
         <strong>{percent(set.last_score.correct, set.last_score.total)}</strong>
       ) : (

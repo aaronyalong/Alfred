@@ -38,6 +38,41 @@ class LLMError(Exception):
     """A Claude call could not be made, e.g. no credentials. Messages can be shown as-is."""
 
 
+def explain(error: anthropic.APIError, task: str) -> str:
+    """A failed Claude call, said plainly enough to show the user, never the raw response.
+
+    `task` says what the call was for, e.g. "write questions".
+    """
+    if isinstance(error, anthropic.AuthenticationError):
+        return f"Claude didn't accept the API key. {KEY_HINT}, and it must be a valid key."
+    message = _api_message(error)
+    # The API has no error type for an empty balance: it is a 400 with this wording.
+    if isinstance(error, anthropic.BadRequestError) and "credit balance" in message.lower():
+        return (
+            "The Anthropic account is out of credit. Add credit at console.anthropic.com "
+            "(Plans & Billing), then try again."
+        )
+    if isinstance(error, anthropic.RateLimitError):
+        return "Claude is getting too many requests right now. Try again in a minute."
+    if isinstance(error, anthropic.InternalServerError):  # 5xx, including overloaded (529)
+        return "Claude is overloaded or down right now. Try again in a few minutes."
+    if isinstance(error, anthropic.APITimeoutError):
+        return f"Claude took too long to {task}. Try again."
+    if isinstance(error, anthropic.APIConnectionError):
+        return "Couldn't reach Claude. Check the internet connection, then try again."
+    return f"Couldn't {task}: {message}"
+
+
+def _api_message(error: anthropic.APIError) -> str:
+    """The API's own explanation, without the status code and JSON around it."""
+    body = error.body
+    if isinstance(body, dict):
+        detail = body.get("error")
+        if isinstance(detail, dict) and isinstance(text := detail.get("message"), str):
+            return text
+    return error.message
+
+
 def make_client() -> anthropic.Anthropic:
     key = get_settings().anthropic_api_key
     client = anthropic.Anthropic(api_key=key.get_secret_value() if key else None)

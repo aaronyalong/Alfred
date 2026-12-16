@@ -17,6 +17,13 @@ export const RATING_LABELS: Record<Rating, string> = {
   needs_work: "Needs work",
 };
 
+/** How a question went the last time it was answered, shown before a retake. */
+export const LAST_TIME: Record<Rating, string> = {
+  strong: "Last time: strong",
+  solid: "Last time: solid, with gaps",
+  needs_work: "Last time: needs work",
+};
+
 /** Questions in one interview round. */
 export const ROUND_QUESTIONS = 5;
 

@@ -136,6 +136,12 @@ export function usePracticeSet(id: string) {
   });
 }
 
+/** Refetches a set: after an interview round, so a retake shows each question's last rating. */
+export function useRefreshSet(id: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.set(id) });
+}
+
 export function useSubmitAttempt(set: SetDetail) {
   const client = useQueryClient();
   return useMutation({

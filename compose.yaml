@@ -11,6 +11,7 @@ x-app: &app
     # Taken from your shell or from a .env file next to this one.
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ALFRED_MODEL: ${ALFRED_MODEL:-claude-opus-5-5}
+    ALFRED_FEEDBACK_MODEL: ${ALFRED_FEEDBACK_MODEL:-claude-haiku-5-5}
   volumes:
     - data:/data
 

@@ -52,6 +52,7 @@ from alfred.db.models import (
     Attempt,
     DocumentRecord,
     DocumentStatus,
+    FeedbackStatus,
     ImportRecord,
     JobKind,
     PracticeSet,
@@ -72,6 +73,7 @@ from alfred.questions import (
     InterviewQuestion,
     MultipleChoice,
     Question,
+    Rating,
     TopicMap,
 )
 
@@ -194,13 +196,17 @@ def create_space(body: SpaceIn, db: Db) -> SpaceSummary:
 @router.get("/spaces/{space_id}")
 def get_space(space_id: uuid.UUID, db: Db) -> SpaceDetail:
     space = _get(db, Space, space_id)
-    counts = _question_counts(db, [s.id for s in space.sets])
+    set_ids = [s.id for s in space.sets]
+    counts, answered = _question_counts(db, set_ids), _answered_counts(db, set_ids)
     return SpaceDetail(
         id=space.id,
         kind=space.kind,
         name=space.name,
         documents=[_document_out(d) for d in space.documents],
-        sets=[SetSummary(**_set_summary(s, counts.get(s.id, 0))) for s in space.sets],
+        sets=[
+            SetSummary(**_set_summary(s, counts.get(s.id, 0), answered.get(s.id, 0)))
+            for s in space.sets
+        ],
         imports=[_import_out(i) for i in space.imports],
     )
 
@@ -325,7 +331,7 @@ def create_set(space_id: uuid.UUID, body: SetIn, db: Db) -> SetSummary:
     db.flush()
     jobs.enqueue(db, JobKind.GENERATE_SET, record.id)
     db.commit()
-    return SetSummary(**_set_summary(record, 0))
+    return SetSummary(**_set_summary(record, 0, 0))
 
 
 def _default_name(documents: list[DocumentRecord]) -> str:
@@ -337,9 +343,10 @@ def _default_name(documents: list[DocumentRecord]) -> str:
 @router.get("/sets/{set_id}")
 def get_set(set_id: uuid.UUID, db: Db) -> SetDetail:
     record = _get(db, PracticeSet, set_id)
-    items = _question_outs(record)
+    ratings = _last_ratings(db, [q.id for q in record.questions])
+    items = _question_outs(record, ratings)
     return SetDetail(
-        **_set_summary(record, len(items)),
+        **_set_summary(record, len(items), len(ratings)),
         space_id=record.space_id,
         space_kind=record.space.kind,
         space_name=record.space.name,
@@ -488,7 +495,32 @@ def _question_counts(db: Session, set_ids: list[uuid.UUID]) -> dict[uuid.UUID, i
     return {set_id: count for set_id, count in rows}
 
 
-def _set_summary(record: PracticeSet, questions: int) -> dict[str, Any]:
+def _answered_counts(db: Session, set_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """How many questions have feedback on at least one answer, per interview round."""
+    rows = db.execute(
+        select(QuestionRecord.set_id, func.count(func.distinct(ResponseRecord.question_id)))
+        .join(ResponseRecord, ResponseRecord.question_id == QuestionRecord.id)
+        .where(QuestionRecord.set_id.in_(set_ids), ResponseRecord.status == FeedbackStatus.READY)
+        .group_by(QuestionRecord.set_id)
+    )
+    return {set_id: count for set_id, count in rows}
+
+
+def _last_ratings(db: Session, question_ids: list[uuid.UUID]) -> dict[uuid.UUID, Rating]:
+    """The rating of each question's latest answer with feedback."""
+    rows = db.execute(
+        select(ResponseRecord.question_id, ResponseRecord.feedback)
+        .where(
+            ResponseRecord.question_id.in_(question_ids),
+            ResponseRecord.status == FeedbackStatus.READY,
+        )
+        .order_by(ResponseRecord.created_at)
+    )
+    # Oldest first, so a later answer replaces an earlier one.
+    return {question_id: Feedback.model_validate(feedback).rating for question_id, feedback in rows}
+
+
+def _set_summary(record: PracticeSet, questions: int, answered: int) -> dict[str, Any]:
     last = record.attempts[-1] if record.attempts else None
     return {
         "id": record.id,
@@ -499,6 +531,7 @@ def _set_summary(record: PracticeSet, questions: int) -> dict[str, Any]:
         "format": record.format,
         "questions": questions,
         "last_score": Score(correct=last.correct, total=last.total) if last else None,
+        "answered": answered,
         "created_at": record.created_at,
     }
 
@@ -507,7 +540,7 @@ def _question(record: QuestionRecord) -> AnyQuestion:
     return _QUESTION.validate_python(record.data)
 
 
-def _question_outs(record: PracticeSet) -> list[QuestionOut]:
+def _question_outs(record: PracticeSet, ratings: dict[uuid.UUID, Rating]) -> list[QuestionOut]:
     documents = {d.id: d for d in record.documents}
     topic_names = {
         d.id: {t.id: t.name for t in TopicMap.model_validate(d.topics).topics}
@@ -537,6 +570,7 @@ def _question_outs(record: PracticeSet) -> list[QuestionOut]:
                     key_points=list(question.key_points),
                     source=source,
                     flagged=flagged,
+                    last_rating=ratings.get(row.id),
                 )
             )
             continue

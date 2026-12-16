@@ -19,6 +19,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import select
 
 from alfred import jobs, uploads
+from alfred.config import get_settings
 from alfred.db.models import (
     DocumentRecord,
     DocumentStatus,
@@ -70,6 +71,11 @@ def _vision_reader() -> VisionReader:
     return VisionReader(cache=default_cache("vision"))
 
 
+def _grader() -> Interviewer:
+    """Reads interview answers: on a cheaper model than the one that writes the questions."""
+    return Interviewer(model=get_settings().alfred_feedback_model)
+
+
 @dataclass(frozen=True)
 class Worker:
     sessions: Sessions
@@ -79,6 +85,7 @@ class Worker:
     make_generator: Callable[[], Generator] = Generator
     make_fetcher: Callable[[], Fetcher] = Fetcher
     make_interviewer: Callable[[], Interviewer] = Interviewer
+    make_grader: Callable[[], Interviewer] = _grader
 
     def run_forever(self, *, poll_seconds: float = 2.0) -> None:
         # On `docker stop`, exit like on Ctrl-C, so the job in progress is put back.
@@ -301,16 +308,16 @@ class Worker:
         if not isinstance(question, InterviewQuestion):
             raise JobFailed("Only interview questions get feedback.")
 
-        interviewer = self.make_interviewer()
+        grader = self.make_grader()
         try:
-            feedback = interviewer.feedback(question, answer, document)
+            feedback = grader.feedback(question, answer, document)
         except GenerationError as e:
             raise JobFailed(str(e)) from e
 
         with self.sessions.begin() as session:
             if record := session.get(ResponseRecord, response_id):
                 record.feedback = feedback.model_dump(mode="json")
-                record.cost_usd = _cost(interviewer.usage)
+                record.cost_usd = _cost(grader.usage)
                 record.status = FeedbackStatus.READY
 
     def _fail_feedback(self, response_id: uuid.UUID, error: str) -> None:

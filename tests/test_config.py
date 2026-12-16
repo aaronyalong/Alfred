@@ -34,8 +34,10 @@ def test_api_key_is_masked_when_printed(monkeypatch: pytest.MonkeyPatch) -> None
 def test_defaults_without_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ALFRED_MODEL", raising=False)
+    monkeypatch.delenv("ALFRED_FEEDBACK_MODEL", raising=False)
 
     settings = Settings()
 
     assert settings.anthropic_api_key is None
     assert settings.alfred_model == "claude-opus-5-5"
+    assert settings.alfred_feedback_model == "claude-haiku-5-5"

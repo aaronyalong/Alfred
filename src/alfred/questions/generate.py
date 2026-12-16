@@ -244,10 +244,8 @@ class Generator:
             response = send(self._client)
         except llm.LLMError as e:
             raise GenerationError(str(e)) from e
-        except anthropic.AuthenticationError as e:
-            raise GenerationError(f"{llm.KEY_HINT}: {e}") from e
         except anthropic.APIError as e:
-            raise GenerationError(f"could not {task}: {e}") from e
+            raise GenerationError(llm.explain(e, task)) from e
         self.usage.add(response)
         if response.stop_reason == "refusal":
             raise GenerationError(f"the model declined to {task} for this document")

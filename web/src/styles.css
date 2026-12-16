@@ -194,6 +194,13 @@ p {
   align-items: flex-end;
 }
 
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .muted {
   color: var(--muted);
 }
@@ -1151,6 +1158,19 @@ details ul {
 }
 
 .verdict.rating-needs_work {
+  color: var(--bad);
+}
+
+/* Before a retake: how the question went last time, in its rating's colour. */
+.last-time.rating-strong {
+  color: var(--good);
+}
+
+.last-time.rating-solid {
+  color: var(--wait);
+}
+
+.last-time.rating-needs_work {
   color: var(--bad);
 }
 

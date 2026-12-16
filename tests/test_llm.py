@@ -3,10 +3,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
+import anthropic
+
+# The SDK's errors are built on its own copy of httpx, so the fakes are too.
+import httpx2
 import pytest
 from anthropic.types.beta import BetaMessage
 from pydantic import BaseModel
 
+from alfred import llm
 from alfred.config import get_settings
 from alfred.llm import DiskCache, LLMError, Usage, final_text, make_client, request_key
 
@@ -103,3 +108,55 @@ def test_a_client_uses_the_key_from_settings(monkeypatch: pytest.MonkeyPatch) ->
     get_settings.cache_clear()
 
     assert make_client().api_key == "test-key-123"
+
+
+def _api_error(kind: type[anthropic.APIStatusError], status: int, message: str) -> Any:
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    body = {"type": "error", "error": {"type": "invalid_request_error", "message": message}}
+    response = httpx2.Response(status, request=request, json=body)
+    return kind(f"Error code: {status} - {body}", response=response, body=body)
+
+
+CREDIT = (
+    "Your credit balance is too low to access the Anthropic API. "
+    "Please go to Plans & Billing to upgrade or purchase credits."
+)
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            _api_error(anthropic.BadRequestError, 400, CREDIT),
+            "The Anthropic account is out of credit. Add credit at console.anthropic.com "
+            "(Plans & Billing), then try again.",
+        ),
+        (
+            _api_error(anthropic.AuthenticationError, 401, "invalid x-api-key"),
+            f"Claude didn't accept the API key. {llm.KEY_HINT}, and it must be a valid key.",
+        ),
+        (
+            _api_error(anthropic.RateLimitError, 429, "rate limited"),
+            "Claude is getting too many requests right now. Try again in a minute.",
+        ),
+        (
+            _api_error(anthropic.InternalServerError, 529, "Overloaded"),
+            "Claude is overloaded or down right now. Try again in a few minutes.",
+        ),
+        (
+            anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.example")),
+            "Couldn't reach Claude. Check the internet connection, then try again.",
+        ),
+        (
+            anthropic.APITimeoutError(request=httpx2.Request("POST", "https://api.example")),
+            "Claude took too long to write questions. Try again.",
+        ),
+        # Anything else: the API's own words, without the status code and JSON around them.
+        (
+            _api_error(anthropic.BadRequestError, 400, "max_tokens: too large"),
+            "Couldn't write questions: max_tokens: too large",
+        ),
+    ],
+)
+def test_api_errors_are_explained_plainly(error: anthropic.APIError, expected: str) -> None:
+    assert llm.explain(error, "write questions") == expected

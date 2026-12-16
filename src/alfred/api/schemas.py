@@ -94,7 +94,8 @@ class SetSummary(BaseModel):
     count: int  # questions asked for
     format: SetFormat
     questions: int  # questions that passed the checks
-    last_score: Score | None
+    last_score: Score | None  # quizzes
+    answered: int  # interview rounds: questions with feedback on at least one answer
     created_at: datetime
 
 
@@ -181,6 +182,8 @@ class InterviewOut(BaseModel):
     key_points: list[str]
     source: SourceOut
     flagged: bool
+    # The rating of the latest answer with feedback, so a retake shows what to beat.
+    last_rating: Rating | None
 
 
 QuestionOut = Annotated[

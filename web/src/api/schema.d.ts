@@ -439,6 +439,7 @@ export interface components {
             source: components["schemas"]["SourceOut"];
             /** Flagged */
             flagged: boolean;
+            last_rating: components["schemas"]["Rating"] | null;
         };
         /** MultipleChoiceOut */
         MultipleChoiceOut: {
@@ -535,6 +536,8 @@ export interface components {
             /** Questions */
             questions: number;
             last_score: components["schemas"]["Score"] | null;
+            /** Answered */
+            answered: number;
             /**
              * Created At
              * Format: date-time
@@ -593,6 +596,8 @@ export interface components {
             /** Questions */
             questions: number;
             last_score: components["schemas"]["Score"] | null;
+            /** Answered */
+            answered: number;
             /**
              * Created At
              * Format: date-time

@@ -23,6 +23,7 @@ const role: InterviewQuestion = {
   key_points: ["Led the back end", "Ingestion, tenancy and alerts"],
   source: { ...source },
   flagged: false,
+  last_rating: null,
 };
 
 const decision: InterviewQuestion = {
@@ -41,6 +42,7 @@ const round: SetDetail = {
   format: "interview",
   questions: 2,
   last_score: null,
+  answered: 0,
   created_at: "2026-12-15T10:00:00Z",
   space_id: "p1",
   space_kind: "personal",
@@ -147,4 +149,36 @@ test("when feedback fails, Alfred says why", async () => {
   await user.click(screen.getByRole("button", { name: "Get feedback" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Processing kept failing");
+});
+
+test("a finished round can be retaken, and each question says how it went last time", async () => {
+  const user = userEvent.setup();
+  let fetches = 0;
+  serve({
+    // After the round, the set is fetched again: by then the first answer has its rating.
+    "GET /api/sets/s1": () => {
+      fetches += 1;
+      if (fetches === 1) return round;
+      return { ...round, answered: 1, items: [{ ...role, last_rating: "solid" }, decision] };
+    },
+    "POST /api/questions/q1/responses": () => ({ ...graded, status: "queued", feedback: null }),
+    "GET /api/responses/r1": () => graded,
+  });
+  renderRound();
+
+  // A first try says nothing about last time.
+  await user.type(await screen.findByLabelText("Your answer"), "I built the back end.");
+  expect(screen.queryByText(/Last time/)).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Get feedback" }));
+  await screen.findByRole("status");
+  await user.click(screen.getByRole("button", { name: "Next question" }));
+  await user.click(screen.getByRole("button", { name: "Skip this question" }));
+  await user.click(screen.getByRole("button", { name: "Finish round" }));
+
+  await user.click(screen.getByRole("button", { name: "Retake this round" }));
+
+  // Back at the first question, with an empty answer and last time's rating.
+  expect(screen.getByText("Question 1 of 2")).toBeInTheDocument();
+  expect(screen.getByLabelText("Your answer")).toHaveValue("");
+  expect(await screen.findByText("Last time: solid, with gaps")).toBeInTheDocument();
 });

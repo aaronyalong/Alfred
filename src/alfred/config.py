@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     # SecretStr masks the value in repr/logs; read it with .get_secret_value().
     anthropic_api_key: SecretStr | None = None
     alfred_model: str = "claude-opus-5-5"
+    # Feedback on interview answers. Haiku matched Opus on coverage and stronger answers in a
+    # side-by-side check, at about 1/36 of the cost; the question writer stays on alfred_model.
+    alfred_feedback_model: str = "claude-haiku-5-5"
     # Saved vision readings contain course text, so the default lives in git-ignored data/private.
     alfred_cache_dir: Path = Path("data/private/cache")
 

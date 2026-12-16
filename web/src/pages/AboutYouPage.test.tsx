@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
-import type { DocumentOut, ImportOut, SpaceDetail } from "../api/client";
+import type { DocumentOut, ImportOut, SetSummary, SpaceDetail } from "../api/client";
 import { serve } from "../test-api";
 import { AboutYouPage } from "./AboutYouPage";
 
@@ -149,4 +149,31 @@ test("a round is started over everything read so far, and opened", async () => {
 
   expect(await screen.findByText("The round")).toBeInTheDocument();
   expect(asked).toEqual({ document_ids: ["d1"], count: 5, format: "interview" });
+});
+
+test("past rounds say whether they've been taken, so they can be retaken for free", async () => {
+  const round: SetSummary = {
+    id: "s1",
+    name: "Interview round 1",
+    status: "ready",
+    error: null,
+    count: 5,
+    format: "interview",
+    questions: 5,
+    last_score: null,
+    answered: 3,
+    created_at: created,
+  };
+  serve({
+    "GET /api/spaces": () => [{ id: "p1", kind: "personal", name: "About you" }],
+    "GET /api/spaces/p1": () => ({
+      ...space,
+      documents: [page],
+      sets: [round, { ...round, id: "s2", name: "Interview round 2", answered: 0 }],
+    }),
+  });
+  renderPage();
+
+  expect(await screen.findByText("3 of 5 answered")).toBeInTheDocument();
+  expect(screen.getByText("Not taken yet")).toBeInTheDocument();
 });

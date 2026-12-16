@@ -177,10 +177,8 @@ class VisionReader:
             )
         except llm.LLMError as e:
             raise IngestError(str(e)) from e
-        except anthropic.AuthenticationError as e:
-            raise IngestError(f"{llm.KEY_HINT}: {e}") from e
         except anthropic.APIError as e:
-            raise IngestError(f"vision model call failed on {unit} {number}: {e}") from e
+            raise IngestError(llm.explain(e, f"read {unit} {number}")) from e
 
 
 def _content(request: _Request, unit: Unit) -> list[BetaContentBlockParam]:

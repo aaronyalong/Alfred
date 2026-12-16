@@ -17,6 +17,7 @@ const practiceSet: SetDetail = {
   format: "mixed",
   questions: 2,
   last_score: null,
+  answered: 0,
   created_at: "2026-11-21T10:00:00Z",
   space_id: "c1",
   space_kind: "course",

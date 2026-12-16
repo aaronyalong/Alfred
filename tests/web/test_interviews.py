@@ -44,14 +44,25 @@ FEEDBACK = {
 
 
 @pytest.fixture
-def interview_worker(sessions: Sessions, upload_dir: Path) -> Worker:
-    claude = FakeClaude(json.dumps(TOPICS), json.dumps(QUESTIONS), json.dumps(FEEDBACK))
+def interview_claude() -> FakeClaude:
+    # A first answer is rated solid; any later one strong (the last reply repeats).
+    return FakeClaude(
+        json.dumps(TOPICS),
+        json.dumps(QUESTIONS),
+        json.dumps(FEEDBACK),
+        json.dumps({**FEEDBACK, "rating": "strong", "covered": [True, True]}),
+    )
+
+
+@pytest.fixture
+def interview_worker(sessions: Sessions, upload_dir: Path, interview_claude: FakeClaude) -> Worker:
     return Worker(
         sessions,
         upload_dir,
         engine=Engine.BASELINE,
-        make_generator=lambda: Generator(claude.client),
-        make_interviewer=lambda: Interviewer(claude.client),
+        make_generator=lambda: Generator(interview_claude.client),
+        make_interviewer=lambda: Interviewer(interview_claude.client),
+        make_grader=lambda: Interviewer(interview_claude.client, model="claude-haiku-5-5"),
     )
 
 
@@ -130,6 +141,50 @@ def test_an_answer_gets_feedback_from_the_worker(
         "stronger_answer": FEEDBACK["stronger_answer"],
         "notes": [],
     }
+
+
+def test_questions_are_written_by_the_main_model_and_answers_read_by_the_cheaper_one(
+    client: TestClient, interview_worker: Worker, interview_claude: FakeClaude, lecture: Path
+) -> None:
+    space_id, document_id = about_you(client, interview_worker, lecture)
+    set_id = start_round(client, space_id, document_id).json()["id"]
+    assert interview_worker.run_next()
+    (item,) = client.get(f"/api/sets/{set_id}").json()["items"]
+    client.post(f"/api/questions/{item['id']}/responses", json={"text": "I used a VPC."})
+    assert interview_worker.run_next()
+
+    written, read = interview_claude.requests[-2:]
+    assert (written["model"], read["model"]) == ("claude-opus-5-5", "claude-haiku-5-5")
+
+
+def test_a_retaken_round_shows_how_each_question_went_last_time(
+    client: TestClient, interview_worker: Worker, lecture: Path
+) -> None:
+    space_id, document_id = about_you(client, interview_worker, lecture)
+    set_id = start_round(client, space_id, document_id).json()["id"]
+    assert interview_worker.run_next()
+
+    def round_now() -> tuple[int, str | None]:
+        (listed,) = client.get(f"/api/spaces/{space_id}").json()["sets"]
+        detail = client.get(f"/api/sets/{set_id}").json()
+        assert detail["answered"] == listed["answered"]
+        return listed["answered"], detail["items"][0]["last_rating"]
+
+    assert round_now() == (0, None)
+    (item,) = client.get(f"/api/sets/{set_id}").json()["items"]
+    question = f"/api/questions/{item['id']}/responses"
+
+    # An answer still waiting for feedback doesn't count yet.
+    client.post(question, json={"text": "I used a VPC."})
+    assert round_now() == (0, None)
+    assert interview_worker.run_next()
+    assert round_now() == (1, "solid")
+
+    # Answering the same question again is a retake: still one question answered, and the
+    # newer rating replaces the older one.
+    client.post(question, json={"text": "A VPC: a logically isolated section of AWS."})
+    assert interview_worker.run_next()
+    assert round_now() == (1, "strong")
 
 
 def test_rounds_belong_to_about_you_and_quizzes_to_courses(

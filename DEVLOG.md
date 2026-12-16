@@ -4,6 +4,44 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-15: Feedback on Haiku, rounds you can retake, plain API errors
+
+The goal is daily practice that costs little: Opus writes the questions, a cheaper model
+reads the answers, and a round can be answered again for free.
+
+**The rerun of the revised interview prompts** (same 19 documents): 29 s, $0.28. All 5
+questions passed, every one with 3 key points, in 5 kinds. The behavioral question is now
+built on a situation the material describes in full, and no question gives its answer
+away. The problems found in the first round are gone.
+
+**Haiku against Opus for feedback**, on the same two made-up partial answers:
+
+| | Opus 5.5 | Haiku 5.5 |
+|---|---|---|
+| Cost per answer | $0.036 | $0.001 |
+| Time | 6 s | 3 s |
+| Rating | solid, solid | solid, solid |
+| Key points marked covered | 1 of 3, 1 of 3 | 1 of 3, 2 of 3 |
+
+Haiku found the same gaps and its stronger answers used only facts from the material. It
+was more lenient once: it counted a vague cost comparison as covering a key point about
+the exact costs, then asked for those figures under "to improve". Opus also told the candidate to say "I" rather than "we"; Haiku didn't. Close
+enough for practice, at 1/36 of the cost, so feedback now runs on
+`ALFRED_FEEDBACK_MODEL` (Haiku by default) and the questions stay on `ALFRED_MODEL`. Two
+answers is a small sample: the feedback eval still has to be built before either model's
+judgments can be trusted.
+
+**Retakes:** answering a question again was already possible; now it is visible. A round's
+summary has "Retake this round", each question shows how its last answer was rated ("Last
+time: solid, with gaps"), and the set list says how many questions have been answered
+instead of just "Ready".
+
+**API errors in plain words:** a failed call used to show the API's raw message. An empty
+credit balance, a rejected key, rate limits, an overloaded API, timeouts and no connection
+now each get one sentence saying what to do.
+
+---
+
 ## 2026-12-15: Interview rounds: open questions about your own work, with feedback
 
 "About you" now has interview practice. A round is 5 open questions, of the kind a hiring
