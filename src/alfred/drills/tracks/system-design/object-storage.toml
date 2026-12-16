@@ -1,0 +1,110 @@
+# Each question cites a section of object-storage.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "what-for"
+section = 1
+bloom = "understand_apply"
+question = "Which data is the usual fit for object storage?"
+options = [
+  "Account balances updated in transactions",
+  "Images, videos, backups and logs",
+  "Session data read on every request",
+  "Rows that need joins with other tables",
+]
+answer = 1
+explanation = "Object storage is cheap per gigabyte, durable and scales to huge amounts of data."
+quote = "which makes it the usual place for images, videos, backups and logs"
+
+[[questions]]
+id = "edit-in-place"
+section = 1
+bloom = "understand_apply"
+question = "Object storage lets you edit a few bytes in the middle of an object in place, like a file system."
+answer = false
+explanation = "Objects are written whole rather than edited in place."
+quote = "objects are written whole rather than edited in place"
+
+[[questions]]
+id = "db-row"
+section = 2
+bloom = "analyze_evaluate"
+question = "Users upload profile photos. What should the database store?"
+options = [
+  "The photo's bytes, in a binary column on the user's row",
+  "A full copy of the photo in each of the database's replicas",
+  "Nothing: list the bucket by prefix whenever a photo is needed",
+  "The photo's key and metadata, with the file in object storage",
+]
+answer = 3
+explanation = "Large files go in object storage; the database keeps only the key and metadata."
+quote = "keeps only its key and metadata, such as owner, size and type, in the database row"
+
+[[questions]]
+id = "presigned"
+section = 3
+bloom = "understand_apply"
+question = "What does a presigned URL let a client do?"
+options = [
+  "Upload or download one object directly, for a short time",
+  "Read every object in the bucket, with no expiry at all",
+  "Skip authentication entirely for every request it makes",
+  "Edit a few bytes of an object in place without a re-upload",
+]
+answer = 0
+explanation = "It grants permission for one object for a short time, so the transfer skips the app's servers."
+quote = "a link that grants permission to upload or download one object for a short time"
+
+[[questions]]
+id = "presigned-load"
+section = 3
+bloom = "understand_apply"
+question = "Presigned URLs take load off the application's servers, because files go directly to or from storage."
+answer = true
+explanation = "The client transfers the file itself instead of streaming it through the app."
+quote = "which takes load off the servers"
+
+[[questions]]
+id = "multipart"
+section = 4
+bloom = "analyze_evaluate"
+question = "A 20 GB upload fails at 90 percent over a flaky connection. What would have helped?"
+options = [
+  "Uploading it through the application's server",
+  "Compressing it into a single larger file",
+  "Multipart upload: retry only the failed part",
+  "A colder storage class",
+]
+answer = 2
+explanation = "With multipart upload, a failed part is retried on its own instead of restarting."
+quote = "A failed part can be retried on its own instead of restarting the whole upload"
+
+[[questions]]
+id = "cold"
+section = 5
+bloom = "remember"
+question = "What do colder storage classes trade?"
+options = [
+  "Faster reads in exchange for a higher storage price",
+  "Cheaper storage for costlier or slower reads",
+  "Less durability in exchange for much faster access",
+  "Smaller maximum object sizes in exchange for lower prices",
+]
+answer = 1
+explanation = "Archives cost less to store but more, or longer, to read back."
+quote = "cost less to store but more, or longer, to read back"
+
+[[questions]]
+id = "lifecycle"
+section = 5
+bloom = "understand_apply"
+question = "What do lifecycle rules do?"
+options = [
+  "Limit how many objects a single bucket is allowed to hold",
+  "Encrypt every object with a new key when it is uploaded",
+  "Copy objects out to a CDN the first time they are requested",
+  "Move or delete objects automatically as they age",
+]
+answer = 3
+explanation = "They automate moving old data to colder classes or deleting it."
+quote = "Lifecycle rules move or delete objects automatically as they age"

@@ -43,7 +43,7 @@ export function describeTopic(row: TopicRow): string {
 /** What Alfred says at the top of a track, for the chosen question source. */
 export function trackLine(track: SpaceDetail, source: QuestionSource): string {
   if (source === "claude") {
-    return `I'll write ${NEW_QUESTIONS} new questions from a topic's notes, each checked against them. That uses your API credit: ${NEW_SET_COST} a set.`;
+    return `I'll write ${NEW_QUESTIONS} new questions from a topic's notes, on what you haven't been asked yet, each checked against them. That uses your API credit: ${NEW_SET_COST} a set.`;
   }
   const rows = topicRows(track);
   const fresh = rows.find((r) => r.bank && !r.bank.last_score);

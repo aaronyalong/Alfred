@@ -1,0 +1,110 @@
+# Each question cites a section of training.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "cross-entropy"
+section = 1
+bloom = "remember"
+question = "Which loss is the usual choice for classification?"
+options = [
+  "Hinge loss",
+  "Mean squared error",
+  "Mean absolute error",
+  "Cross-entropy",
+]
+answer = 3
+explanation = "Cross-entropy punishes confident wrong predictions heavily."
+quote = "Classification usually uses cross-entropy"
+
+[[questions]]
+id = "gradient-step"
+section = 2
+bloom = "understand_apply"
+question = "In gradient descent, which way does each step move the weights?"
+options = [
+  "Toward zero, whatever the gradient",
+  "Along the gradient, uphill",
+  "Against the gradient, downhill",
+  "In a random direction each time",
+]
+answer = 2
+explanation = "The gradient points uphill in loss, so the step goes the opposite way."
+quote = "each step moves the weights a little in the opposite direction, downhill"
+
+[[questions]]
+id = "backprop"
+section = 2
+bloom = "remember"
+question = "What does backpropagation compute?"
+options = [
+  "The gradients for every weight, efficiently",
+  "The learning rate to use for the next epoch",
+  "The best way to split the data for training",
+  "The final predictions of the model on the test set",
+]
+answer = 0
+explanation = "It applies the chain rule from the output back to the input."
+quote = "Backpropagation is the method that computes these gradients efficiently for every weight"
+
+[[questions]]
+id = "lr-high"
+section = 5
+bloom = "analyze_evaluate"
+question = "The loss jumps around and then becomes NaN. What should you try first?"
+options = [
+  "Training for many more epochs",
+  "Raising the learning rate",
+  "Removing the validation set",
+  "Lowering the learning rate",
+]
+answer = 3
+explanation = "A loss that shoots up or turns NaN often means steps are too large."
+quote = "A loss that suddenly shoots up or becomes NaN often means the learning rate is too high"
+
+[[questions]]
+id = "minibatch"
+section = 4
+bloom = "understand_apply"
+question = "Mini-batch gradient descent gives noisy steps, and the noise can help escape poor regions."
+answer = true
+explanation = "Each step uses a small random sample, so it is cheap and noisy."
+quote = "the noise can even help escape poor regions"
+
+[[questions]]
+id = "epoch"
+section = 4
+bloom = "remember"
+question = "What is an epoch?"
+options = [
+  "One single step on a single mini-batch",
+  "One full pass over the training data",
+  "One complete evaluation on the test set",
+  "One scheduled change to the learning rate",
+]
+answer = 1
+explanation = "An epoch covers every training example once."
+quote = "An epoch is one full pass over the training data"
+
+[[questions]]
+id = "curves"
+section = 5
+bloom = "analyze_evaluate"
+question = "Training loss keeps falling while validation loss starts rising. What should you do?"
+options = [
+  "Keep training until validation catches up",
+  "Raise the learning rate to speed it up",
+  "Stop training: it is starting to overfit",
+  "Add more layers to the model right away",
+]
+answer = 2
+explanation = "That divergence is the sign of overfitting and the moment for early stopping."
+quote = "Training loss falling while validation loss rises means overfitting, the moment for early stopping"
+
+[[questions]]
+id = "both-high"
+section = 5
+bloom = "understand_apply"
+question = "When training and validation loss both stay high, the model is overfitting."
+answer = false
+explanation = "Both staying high means underfitting, or a learning rate that is too low."
+quote = "Both staying high means underfitting, or a learning rate that is too low"

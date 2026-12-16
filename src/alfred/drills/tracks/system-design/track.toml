@@ -1,0 +1,7 @@
+# The building blocks of system design interviews, roughly in the order a design uses them.
+# Topics are listed in the order they appear in the app.
+name = "System design"
+topics = [
+  "api-design", "load-balancing", "cdns", "caching", "databases", "indexes", "replication",
+  "sharding", "consistency", "queues", "object-storage", "unique-ids", "rate-limiting",
+]

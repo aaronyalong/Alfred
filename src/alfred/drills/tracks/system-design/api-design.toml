@@ -1,0 +1,110 @@
+# Each question cites a section of api-design.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "status-4xx"
+section = 1
+bloom = "remember"
+question = "What does a 4xx status code tell the client?"
+options = [
+  "The client's request caused the error",
+  "The request succeeded with a warning",
+  "The server failed while handling it",
+  "The resource was moved somewhere else",
+]
+answer = 0
+explanation = "4xx codes are for errors the client caused, such as bad input or a missing resource; 5xx are the server's."
+quote = "4xx for errors the client caused"
+
+[[questions]]
+id = "patch-put"
+section = 1
+bloom = "understand_apply"
+question = "What is the difference between PUT and PATCH?"
+options = [
+  "They are two names for exactly the same method",
+  "PUT creates new resources; PATCH deletes old ones",
+  "PUT is used for reads, and PATCH is used for writes",
+  "PUT replaces a resource; PATCH updates part of it",
+]
+answer = 3
+explanation = "PUT sends the whole new resource, while PATCH changes only some of its fields."
+quote = "PUT replaces, PATCH updates part of a resource"
+
+[[questions]]
+id = "retry-post"
+section = 2
+bloom = "analyze_evaluate"
+question = "A client's POST to create an order times out. What makes it safe to retry?"
+options = [
+  "Retrying the same request with PUT instead of POST",
+  "Sending an idempotency key with the request",
+  "Waiting a full minute before trying the request again",
+  "Retrying it only once and then giving up for good",
+]
+answer = 1
+explanation = "With an idempotency key, the server recognizes the retry and returns the first result instead of creating a second order."
+quote = "the server returns the original result if it sees the same key again instead of acting twice"
+
+[[questions]]
+id = "delete-idempotent"
+section = 2
+bloom = "understand_apply"
+question = "DELETE is idempotent: deleting the same resource twice has the same effect as deleting it once."
+answer = true
+explanation = "After the first delete the resource is gone; a second delete changes nothing more."
+quote = "GET, PUT and DELETE are idempotent by definition"
+
+[[questions]]
+id = "cursor"
+section = 3
+bloom = "analyze_evaluate"
+question = "A feed's items are added constantly and users scroll deep. Which pagination fits?"
+options = [
+  "Offset pagination, since it lets users jump to any page",
+  "No pagination: return the whole feed at once",
+  "Cursor pagination, stable and fast at any depth",
+  "Offset pagination with a much larger page size",
+]
+answer = 2
+explanation = "Offsets get slow deep down and skip or repeat items as rows change; a cursor avoids both."
+quote = "It stays fast at any depth and stable while data changes"
+
+[[questions]]
+id = "breaking"
+section = 4
+bloom = "understand_apply"
+question = "Which change to a public API is backward compatible?"
+options = [
+  "Adding a new optional field",
+  "Renaming a field that clients read",
+  "Removing an endpoint nobody documented",
+  "Changing what an existing field means",
+]
+answer = 0
+explanation = "Existing clients ignore a new optional field; the other changes break clients that depend on the old shape."
+quote = "Adding an optional field or a new endpoint is backward compatible"
+
+[[questions]]
+id = "graphql-caching"
+section = 5
+bloom = "understand_apply"
+question = "GraphQL makes HTTP caching easier than REST because every query is the same URL."
+answer = false
+explanation = "GraphQL's flexibility comes at the cost of harder caching and more complex servers."
+quote = "at the cost of harder caching and more complex servers"
+
+[[questions]]
+id = "grpc"
+section = 5
+bloom = "analyze_evaluate"
+question = "Where does gRPC fit best?"
+options = [
+  "Public APIs called from many browsers",
+  "Fast calls between internal services",
+  "Serving images and static files to users",
+  "APIs where each client picks its fields",
+]
+answer = 1
+explanation = "Compact binary messages and a shared schema suit service-to-service traffic more than public web APIs."
+quote = "which suits fast service-to-service calls more than public web APIs"

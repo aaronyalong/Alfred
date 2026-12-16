@@ -1,0 +1,110 @@
+# Each question cites a section of networking.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "tcp"
+section = 1
+bloom = "remember"
+question = "What does TCP give that UDP doesn't?"
+options = [
+  "A reliable, ordered stream of bytes",
+  "Lower latency for each packet sent",
+  "Packets that skip the handshake step",
+  "Broadcast to every host on the network",
+]
+answer = 0
+explanation = "TCP retransmits lost packets and keeps order; UDP does neither."
+quote = "TCP gives a reliable, ordered stream of bytes"
+
+[[questions]]
+id = "udp-use"
+section = 1
+bloom = "analyze_evaluate"
+question = "Why do video calls often use UDP?"
+options = [
+  "Browsers aren't able to open TCP connections for any video",
+  "UDP encrypts all of the traffic, and TCP never does that",
+  "UDP guarantees that every single frame arrives in order",
+  "A late packet is worthless, so retransmitting it is wasted",
+]
+answer = 3
+explanation = "Waiting for a lost packet to be resent would delay newer audio and video."
+quote = "when a late packet is worthless anyway"
+
+[[questions]]
+id = "dns-ttl"
+section = 2
+bloom = "understand_apply"
+question = "You change a DNS record, but some users still reach the old server for an hour. Why?"
+options = [
+  "DNS changes are only ever applied once per day, at midnight",
+  "Resolvers cache the old answer until its TTL runs out",
+  "The browser stopped using DNS at all after the first visit",
+  "The TLS certificate still names the old server's address",
+]
+answer = 1
+explanation = "Resolvers cache answers for the record's TTL."
+quote = "a DNS change can take up to the TTL to reach everyone"
+
+[[questions]]
+id = "stateless"
+section = 3
+bloom = "understand_apply"
+question = "HTTP is stateless: each request carries what the server needs to know who is asking."
+answer = true
+explanation = "Cookies or tokens travel with each request because the protocol keeps no state."
+quote = "HTTP itself is stateless"
+
+[[questions]]
+id = "http2"
+section = 3
+bloom = "remember"
+question = "What does HTTP/2 add over HTTP/1.1?"
+options = [
+  "Connections that run over UDP instead of over TCP",
+  "Encryption that is built into the protocol itself",
+  "Many requests multiplexed over one connection",
+  "Responses that keep their state between one request and the next",
+]
+answer = 2
+explanation = "HTTP/1.1 handles one request at a time per connection."
+quote = "HTTP/2 multiplexes many requests over one connection"
+
+[[questions]]
+id = "tls"
+section = 4
+bloom = "understand_apply"
+question = "Besides encryption, what does TLS give the client?"
+options = [
+  "A way to verify the server's identity",
+  "A shorter path through the network",
+  "A guarantee that packets arrive in order",
+  "A cached copy of the server's responses",
+]
+answer = 0
+explanation = "The server's certificate, signed by a trusted authority, proves who it is."
+quote = "lets the client verify the server's identity through a certificate signed by a trusted authority"
+
+[[questions]]
+id = "reuse"
+section = 4
+bloom = "understand_apply"
+question = "Reusing connections doesn't matter for HTTPS, since TLS adds no cost when a connection opens."
+answer = false
+explanation = "TLS adds a handshake on each new connection, which reuse avoids."
+quote = "TLS adds a handshake when a connection opens"
+
+[[questions]]
+id = "page-load"
+section = 5
+bloom = "analyze_evaluate"
+question = "When a browser loads a page, what happens right after the DNS lookup?"
+options = [
+  "It sends the HTTP request right away",
+  "It opens a TCP connection to the server",
+  "It parses the HTML for scripts and styles",
+  "It checks the page's cache headers",
+]
+answer = 1
+explanation = "The order is DNS, TCP connection, TLS handshake, HTTP request, response, then parsing."
+quote = "opens a TCP connection to the server, performs the TLS handshake"

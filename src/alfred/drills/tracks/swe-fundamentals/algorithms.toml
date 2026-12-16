@@ -1,0 +1,110 @@
+# Each question cites a section of algorithms.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "stable"
+section = 1
+bloom = "remember"
+question = "Which sort is guaranteed O(n log n) and stable?"
+options = [
+  "Quicksort",
+  "Merge sort",
+  "Selection sort",
+  "Bubble sort",
+]
+answer = 1
+explanation = "Merge sort is always O(n log n) and keeps equal elements in their original order."
+quote = "Merge sort always does, and is stable"
+
+[[questions]]
+id = "binary-unsorted"
+section = 1
+bloom = "understand_apply"
+question = "Binary search works on unsorted data as long as the array is in memory."
+answer = false
+explanation = "Discarding half the range only works when the data is sorted."
+quote = "It only works on sorted data"
+
+[[questions]]
+id = "two-sum"
+section = 2
+bloom = "analyze_evaluate"
+question = "Finding two numbers in a sorted array that add up to a target: what does two pointers bring?"
+options = [
+  "O(log n), by halving the array each time",
+  "Nothing: it is still O(n²) in the end",
+  "O(1), by reading both ends once",
+  "O(n), instead of checking every pair",
+]
+answer = 3
+explanation = "Moving pointers in from both ends checks each element once."
+quote = "takes O(n) instead of O(n²)"
+
+[[questions]]
+id = "bfs"
+section = 3
+bloom = "understand_apply"
+question = "Which search finds the shortest path in an unweighted graph?"
+options = [
+  "Depth-first search",
+  "Binary search on the nodes",
+  "Breadth-first search",
+  "A greedy nearest-node search",
+]
+answer = 2
+explanation = "BFS explores level by level, so the first time it reaches a node is by a shortest path."
+quote = "so it finds the shortest path in an unweighted graph"
+
+[[questions]]
+id = "visited"
+section = 3
+bloom = "understand_apply"
+question = "Why must BFS and DFS track visited nodes?"
+options = [
+  "So that a cycle doesn't make them loop forever",
+  "So that they can sort nodes by their value",
+  "So that edges can be stored with their weights",
+  "So that they can run faster than O(V + E)",
+]
+answer = 0
+explanation = "Without a visited set, a cycle sends the search around it again and again."
+quote = "must track visited nodes so cycles don't loop forever"
+
+[[questions]]
+id = "dijkstra"
+section = 3
+bloom = "remember"
+question = "What does Dijkstra's algorithm use to find shortest paths with non-negative weights?"
+options = [
+  "Binary search on edges",
+  "A plain stack",
+  "A hash set alone",
+  "A priority queue",
+]
+answer = 3
+explanation = "A priority queue picks the closest unvisited node each step."
+quote = "Dijkstra's algorithm uses a priority queue"
+
+[[questions]]
+id = "dp"
+section = 4
+bloom = "analyze_evaluate"
+question = "A recursive solution recomputes the same subproblems many times. What fixes that?"
+options = [
+  "A greedy choice at each step",
+  "Storing each subproblem's answer (DP)",
+  "Sorting the input before recursing",
+  "Running the recursion on more threads",
+]
+answer = 1
+explanation = "Dynamic programming stores answers to overlapping subproblems instead of recomputing them."
+quote = "Instead of recomputing the same subproblem, it stores each answer"
+
+[[questions]]
+id = "greedy-coins"
+section = 5
+bloom = "understand_apply"
+question = "Greedy algorithms can give wrong answers, for example making change with arbitrary coin values."
+answer = true
+explanation = "Locally best choices don't always lead to the global optimum; dynamic programming handles those cases."
+quote = "such as making change with arbitrary coin values, greedy gives wrong answers"

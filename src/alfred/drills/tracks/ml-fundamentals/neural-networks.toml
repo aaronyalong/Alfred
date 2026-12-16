@@ -1,0 +1,110 @@
+# Each question cites a section of neural-networks.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "unit"
+section = 1
+bloom = "remember"
+question = "What does a single unit in a neural network compute?"
+options = [
+  "A random sample drawn from its input's distribution",
+  "A lookup of the input in a large stored table of answers",
+  "The plain average of all of its inputs, with no weights",
+  "A weighted sum plus a bias, then an activation",
+]
+answer = 3
+explanation = "Each unit combines its inputs with learned weights and applies an activation function."
+quote = "Each unit computes a weighted sum of its inputs plus a bias, then applies an activation function"
+
+[[questions]]
+id = "nonlinear"
+section = 2
+bloom = "understand_apply"
+question = "Why do networks need nonlinear activation functions?"
+options = [
+  "Nonlinear functions are cheaper to compute than linear ones",
+  "Without them, the layers collapse into one linear function",
+  "They stop the weights from growing during training",
+  "They let the network skip the backpropagation step",
+]
+answer = 1
+explanation = "Without nonlinearity, depth adds nothing."
+quote = "any stack of layers collapses into a single linear function"
+
+[[questions]]
+id = "softmax"
+section = 2
+bloom = "analyze_evaluate"
+question = "A classifier must choose one of ten classes. Which output activation fits?"
+options = [
+  "Sigmoid per class, summed",
+  "ReLU",
+  "Softmax",
+  "No activation",
+]
+answer = 2
+explanation = "Softmax gives a probability distribution over several classes."
+quote = "softmax for a probability distribution over several classes"
+
+[[questions]]
+id = "vanishing"
+section = 3
+bloom = "understand_apply"
+question = "With vanishing gradients, a deep network's early layers barely learn."
+answer = true
+explanation = "Gradients shrink as they are multiplied back through the layers."
+quote = "If they shrink at each layer, early layers barely learn"
+
+[[questions]]
+id = "residual"
+section = 3
+bloom = "understand_apply"
+question = "How do residual connections help deep networks train?"
+options = [
+  "They let gradients skip layers",
+  "They remove the need for activations",
+  "They make each layer smaller",
+  "They turn off units at random",
+]
+answer = 0
+explanation = "A shortcut around each layer keeps gradients from vanishing on the way back."
+quote = "residual connections, which let gradients skip layers"
+
+[[questions]]
+id = "dropout-inference"
+section = 4
+bloom = "understand_apply"
+question = "Dropout stays switched on at inference to keep predictions robust."
+answer = false
+explanation = "Dropout is only used during training; it is turned off at inference."
+quote = "it is turned off at inference"
+
+[[questions]]
+id = "cnn"
+section = 5
+bloom = "analyze_evaluate"
+question = "Which architecture suits images, where a pattern can appear anywhere?"
+options = [
+  "A recurrent network (RNN)",
+  "A convolutional network (CNN)",
+  "A single linear layer over all pixels",
+  "A separate lookup table for each pixel",
+]
+answer = 1
+explanation = "CNNs reuse the same filter weights at every position."
+quote = "which suits data where patterns can appear anywhere"
+
+[[questions]]
+id = "rnn-limit"
+section = 5
+bloom = "understand_apply"
+question = "What limits recurrent networks on long sequences?"
+options = [
+  "They need images as their input, and can't take any text at all",
+  "They can only ever process sequences of one fixed length",
+  "They have no hidden state to carry information from step to step",
+  "Long-range dependencies, and no parallelism over the sequence",
+]
+answer = 3
+explanation = "RNNs step through a sequence one position at a time with a hidden state."
+quote = "struggle with long-range dependencies and can't be parallelized across a sequence"

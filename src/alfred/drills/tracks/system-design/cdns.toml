@@ -1,0 +1,110 @@
+# Each question cites a section of cdns.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "latency"
+section = 1
+bloom = "understand_apply"
+question = "Why does serving a file from a nearby CDN server cut latency?"
+options = [
+  "CDN servers compress files better than origins",
+  "Browsers trust CDN servers more than origins",
+  "CDNs skip the TLS handshake on each request",
+  "The data travels a much shorter distance",
+]
+answer = 3
+explanation = "Distance sets a floor on how fast a request can be, and a nearby server shortens it."
+quote = "because the distance data travels sets a floor on how fast a request can be"
+
+[[questions]]
+id = "origin-load"
+section = 1
+bloom = "understand_apply"
+question = "A CDN mainly helps latency; it does little to reduce the load on the origin."
+answer = false
+explanation = "Most requests for popular files are served from CDN caches and never reach the origin."
+quote = "most requests for popular files are served from its caches and never reach the origin"
+
+[[questions]]
+id = "what-to-cache"
+section = 2
+bloom = "analyze_evaluate"
+question = "Which response is the worst fit for CDN caching?"
+options = [
+  "A product photo shown to every visitor",
+  "A signed-in user's inbox",
+  "The site's main JavaScript bundle",
+  "A software installer download",
+]
+answer = 1
+explanation = "Per-user, dynamic responses usually can't be cached; static files many users request are the CDN's strength."
+quote = "Dynamic, per-user responses, such as a user's inbox, usually can't be cached"
+
+[[questions]]
+id = "private"
+section = 3
+bloom = "remember"
+question = "Which Cache-Control value keeps a personal response out of shared caches?"
+options = [
+  "max-age=3600",
+  "public",
+  "private",
+  "immutable",
+]
+answer = 2
+explanation = "private (or no-store) tells shared caches such as a CDN not to keep the response."
+quote = "private or no-store keeps personal responses out of shared caches"
+
+[[questions]]
+id = "hashed-names"
+section = 3
+bloom = "understand_apply"
+question = "Why put a content hash in a file name, like app.3f9a1c.js?"
+options = [
+  "It lets the file be cached for a long time safely",
+  "It makes the file smaller for the CDN to send to users",
+  "It hides the file from search crawlers and other bots",
+  "It stops browsers from caching the file at all",
+]
+answer = 0
+explanation = "A new version gets a new name, so the old one can be cached for a year with no stale copy to clear."
+quote = "A new version gets a new name, so there is never a stale copy to clear"
+
+[[questions]]
+id = "purge"
+section = 4
+bloom = "analyze_evaluate"
+question = "Why do designs prefer new file names over frequent CDN purges?"
+options = [
+  "Purging a file also deletes it from the origin server",
+  "Purges take time to spread and are often rate-limited",
+  "New file names are cheaper to store than purged ones",
+  "Purging only works on push CDNs, never on pull CDNs",
+]
+answer = 1
+explanation = "A purge has to reach every location and may be limited, while a new name takes effect immediately."
+quote = "Purging takes time to reach every location and is often rate-limited"
+
+[[questions]]
+id = "pull"
+section = 5
+bloom = "understand_apply"
+question = "In a pull CDN, the first request for a file at a location fetches it from the origin."
+answer = true
+explanation = "Pull CDNs fill their caches on demand; later requests at that location are served from the cache."
+quote = "the first request for a file at a location fetches it from the origin and caches it"
+
+[[questions]]
+id = "push"
+section = 5
+bloom = "analyze_evaluate"
+question = "A studio releases a large new video on Friday to millions of viewers. Which fits?"
+options = [
+  "A pull CDN, filled by the first viewers",
+  "A CDN with caching disabled for video",
+  "No CDN: serve it straight from the origin",
+  "A push CDN, with the file uploaded ahead",
+]
+answer = 3
+explanation = "Large files known in advance can be pushed so no viewer waits on the origin."
+quote = "push suits large files known in advance, such as a video release"

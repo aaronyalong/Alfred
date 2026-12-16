@@ -17,6 +17,7 @@ import re
 import tomllib
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,9 @@ TRACKS = Path(__file__).parent / "tracks"
 PARSER = "alfred-notes 1"
 # Ids are derived from names, so loading again updates the same rows and keeps the scores.
 _NAMESPACE = uuid.UUID("5f0c6a52-2d4e-4f0e-9b4a-6c1f3e1d7a90")
+# The app lists tracks and topics by creation time, so that time is set from their order in
+# the files: a topic added later still appears where track.toml puts it.
+_ORDER_BASE = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 class BankError(Exception):
@@ -218,15 +222,17 @@ def sync(session: Session, tracks: list[Track]) -> Synced:
     """
     wanted: set[uuid.UUID] = set()
     topics = questions = 0
-    for track in tracks:
+    for position, track in enumerate(tracks):
         space = _get_or_add(session, Space, _id(track.slug), kind=SpaceKind.DRILLS)
         space.name = track.name
+        space.created_at = _ORDER_BASE + timedelta(days=position)
         wanted.add(space.id)
         kept_documents: set[uuid.UUID] = set()
-        for topic in track.topics:
+        for order, topic in enumerate(track.topics):
             document = _sync_notes(session, space, track, topic)
+            document.created_at = _ORDER_BASE + timedelta(minutes=order)
             kept_documents.add(document.id)
-            _sync_bank(session, space, track, topic, document)
+            _sync_bank(session, space, track, topic, document).created_at = document.created_at
             topics += 1
             questions += len(topic.questions)
         for document in list(space.documents):
@@ -278,7 +284,7 @@ def _sync_notes(session: Session, space: Space, track: Track, topic: Topic) -> D
 
 def _sync_bank(
     session: Session, space: Space, track: Track, topic: Topic, document: DocumentRecord
-) -> None:
+) -> PracticeSet:
     record = _get_or_add(
         session,
         PracticeSet,
@@ -307,6 +313,7 @@ def _sync_bank(
         row.problems = None
         rows.append(row)
     record.questions = rows  # questions removed from the bank are deleted, with their answers
+    return record
 
 
 def _format(topic: Topic) -> SetFormat:

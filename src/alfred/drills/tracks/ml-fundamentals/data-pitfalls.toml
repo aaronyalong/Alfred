@@ -1,0 +1,110 @@
+# Each question cites a section of data-pitfalls.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "test-reuse"
+section = 1
+bloom = "analyze_evaluate"
+question = "A team compares 50 models on the test set and reports the best score. What is wrong?"
+options = [
+  "The score is optimistic: choices were fitted to the test set",
+  "Nothing is wrong, as long as the test set is large enough to trust",
+  "The models should all have been trained on the test set as well",
+  "Fifty models is far too few to compare fairly on one test set",
+]
+answer = 0
+explanation = "The test set should estimate final performance once; choosing by it makes its score optimistic."
+quote = "Using the test set to make decisions, even by comparing many models on it, makes its score optimistic"
+
+[[questions]]
+id = "leak-feature"
+section = 2
+bloom = "analyze_evaluate"
+question = "A fraud model includes a \"refund issued\" column and scores 99% offline. What's the likely problem?"
+options = [
+  "Nothing: the column is simply very predictive",
+  "Underfitting: the model needs many more features",
+  "Class imbalance: there's too much fraud in the data",
+  "Leakage: that column isn't known at prediction time",
+]
+answer = 3
+explanation = "The refund comes after the fraud is found, so it leaks the target."
+quote = "such as a \"refund issued\" column when predicting fraud"
+
+[[questions]]
+id = "normalize-before-split"
+section = 2
+bloom = "understand_apply"
+question = "Computing normalization statistics on the whole dataset before splitting is a form of leakage."
+answer = true
+explanation = "The training data then carries information from the validation and test sets."
+quote = "statistics such as the mean for normalization computed on the whole dataset before splitting"
+
+[[questions]]
+id = "time-split"
+section = 3
+bloom = "understand_apply"
+question = "How should a sales forecasting model be validated?"
+options = [
+  "Shuffle all of the rows, then split them at random",
+  "Train on earlier data, validate on later data",
+  "Validate on the very same data used for training",
+  "Use only the most recent week for both of the sets",
+]
+answer = 1
+explanation = "A random split lets the model learn from the future to predict the past."
+quote = "Forecasting models should train on earlier data and validate on later data"
+
+[[questions]]
+id = "group-split"
+section = 3
+bloom = "analyze_evaluate"
+question = "A dataset has many scans per patient. How should it be split?"
+options = [
+  "Each patient's newest scan in the test set",
+  "Scans shuffled at random across the sets",
+  "All of a patient's scans on the same side",
+  "By file size, so each set looks the same",
+]
+answer = 2
+explanation = "Otherwise the model can score well by recognizing the individual patient."
+quote = "all of them should be on the same side of the split"
+
+[[questions]]
+id = "imbalance-fix"
+section = 4
+bloom = "remember"
+question = "Which is a remedy for class imbalance?"
+options = [
+  "Weighting the rare class more in the loss",
+  "Measuring the model with plain accuracy",
+  "Dropping the rare class from the dataset",
+  "Raising the learning rate until it learns",
+]
+answer = 0
+explanation = "Weighting, resampling, a deliberate threshold and better metrics all help."
+quote = "weighting the rare class more in the loss"
+
+[[questions]]
+id = "shift-loud"
+section = 5
+bloom = "understand_apply"
+question = "When production data drifts away from the training data, the model fails loudly with errors."
+answer = false
+explanation = "Performance drops silently, which is why production monitoring matters."
+quote = "performance drops silently"
+
+[[questions]]
+id = "shift-catch"
+section = 5
+bloom = "understand_apply"
+question = "How is distribution shift caught and corrected?"
+options = [
+  "Tuning the model longer on the original training set",
+  "Monitoring inputs and outputs, retraining on recent data",
+  "Raising the decision threshold of the model in production",
+  "Switching to cross-validation with a larger value of k",
+]
+answer = 1
+explanation = "Monitoring shows the drift; retraining on recent data corrects it."
+quote = "Monitoring the inputs and the model's outputs in production, and retraining on recent data, catch and correct the drift"

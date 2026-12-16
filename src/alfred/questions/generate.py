@@ -9,7 +9,7 @@ Questions that fail a check are rejected with their reasons, not silently droppe
 import html
 import json
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Literal
 
 import anthropic
@@ -80,6 +80,11 @@ diagram's labels or the facts it states, not the transcriber's description of it
 (icons, colors, layout). Skip a transcription that seems garbled.
 
 {_UNTRUSTED}"""
+
+
+_NEW_GROUND = """\
+These questions were already asked on this document. Don't repeat them or ask for the same \
+fact in other words: cover what they leave out, or ask about it from a new angle."""
 
 
 class GenerationError(Exception):
@@ -158,11 +163,13 @@ class Generator:
         count: int = 10,
         true_false_share: float = TRUE_FALSE_SHARE,
         topics: TopicMap | None = None,
+        asked: Sequence[str] = (),
     ) -> QuestionSet:
-        """`topics` is the document's topic map if the caller has stored it already."""
+        """`topics` is the document's topic map if the caller has stored it already. `asked`
+        are questions already asked on the document, which new ones shouldn't repeat."""
         topics = topics or self.topic_map(document)
         true_false = round(count * true_false_share)
-        drafts = self._draft(document, topics, count - true_false, true_false)
+        drafts = self._draft(document, topics, count - true_false, true_false, asked)
         questions = [
             *map(_multiple_choice, drafts.multiple_choice),
             *map(_true_false, drafts.true_false),
@@ -204,13 +211,18 @@ class Generator:
         return topics
 
     def _draft(
-        self, document: Document, topics: TopicMap, multiple_choice: int, true_false: int
+        self,
+        document: Document,
+        topics: TopicMap,
+        multiple_choice: int,
+        true_false: int,
+        asked: Sequence[str],
     ) -> _QuestionsOut:
         topic_list = json.dumps(
             [t.model_dump(include={"id", "name", "pages"}) for t in topics.topics]
         )
         kinds = ((multiple_choice, "multiple-choice"), (true_false, "true/false"))
-        asked = [f"{n} {kind}" for n, kind in kinds if n]
+        wanted = [f"{n} {kind}" for n, kind in kinds if n]
         content: list[BetaTextBlockParam] = [
             {"type": "text", "text": render_document(document)},
             # The document and its topics are the same on every run: cache them, so asking
@@ -220,8 +232,16 @@ class Generator:
                 "text": f"<topic_map>\n{topic_list}\n</topic_map>",
                 "cache_control": {"type": "ephemeral"},
             },
-            {"type": "text", "text": f"Write {' and '.join(asked)} questions."},
         ]
+        if asked:
+            listed = "\n".join(f"- {question}" for question in asked)
+            content.append(
+                {
+                    "type": "text",
+                    "text": f"<already_asked>\n{listed}\n</already_asked>\n{_NEW_GROUND}",
+                }
+            )
+        content.append({"type": "text", "text": f"Write {' and '.join(wanted)} questions."})
         output_config: BetaOutputConfigParam = {"effort": "high", "format": _format(_QuestionsOut)}
 
         def call(client: anthropic.Anthropic) -> BetaMessage:

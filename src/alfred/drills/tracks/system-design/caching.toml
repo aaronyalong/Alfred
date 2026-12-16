@@ -1,0 +1,125 @@
+# Each question cites a section of caching.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "uneven-access"
+section = 1
+bloom = "understand_apply"
+question = "Why can a fairly small cache serve most reads?"
+options = [
+  "A few popular items get most reads",
+  "Data in memory is compressed to fit",
+  "The database refuses repeated reads",
+  "Memory holds more than disk can",
+]
+answer = 0
+explanation = "Access is uneven, so caching the popular items covers most reads."
+quote = "a small share of items gets most of the reads"
+
+[[questions]]
+id = "cache-aside-miss"
+section = 2
+bloom = "understand_apply"
+question = "In cache-aside, what happens on a cache miss?"
+options = [
+  "The request fails and the client retries later",
+  "The cache loads it from the database itself",
+  "The app reads the database, then caches it",
+  "The database pushes the whole table into the cache",
+]
+answer = 2
+explanation = "The application reads from the database and stores the result, so only data that is read gets cached."
+quote = "On a miss it reads from the database, then stores the result in the cache for next time."
+
+[[questions]]
+id = "write-back-risk"
+section = 2
+bloom = "analyze_evaluate"
+question = "Which write strategy risks losing data if the cache fails?"
+options = [
+  "Write-through",
+  "Write-back",
+  "Cache-aside",
+  "Read-through",
+]
+answer = 1
+explanation = "Write-back acknowledges writes once they are in the cache, so writes not yet copied to the database are lost with it."
+quote = "risks losing data if the cache fails before it writes them out"
+
+[[questions]]
+id = "ttl-bound"
+section = 3
+bloom = "understand_apply"
+question = "What does a TTL guarantee about a cached entry?"
+options = [
+  "It is never stale",
+  "It is updated on every write",
+  "It is evicted when memory is full",
+  "It can't be staler than the TTL",
+]
+answer = 3
+explanation = "An entry expires after its TTL, so it can be stale, but never for longer than that."
+quote = "each entry expires after a set time, which bounds how stale it can get"
+
+[[questions]]
+id = "ttl-safety-net"
+section = 3
+bloom = "understand_apply"
+question = "If the cache is invalidated on every write, a TTL is unnecessary, since every write path will remember to update it."
+answer = false
+explanation = "Some write path will eventually forget; a TTL limits how long the resulting stale entry survives."
+quote = "keep a TTL as a safety net for the writes that were missed"
+
+[[questions]]
+id = "lru"
+section = 4
+bloom = "remember"
+question = "Which entry does LRU eviction remove?"
+options = [
+  "The one read the fewest times overall",
+  "The largest entry in the cache",
+  "The one unread for the longest time",
+  "The one that was written first",
+]
+answer = 2
+explanation = "Least recently used removes the entry that has gone longest without a read; the fewest reads is LFU."
+quote = "removes the entry that has gone longest without being read"
+
+[[questions]]
+id = "stampede"
+section = 5
+bloom = "analyze_evaluate"
+question = "A popular entry expires and thousands of requests hit the database at once. What helps most?"
+options = [
+  "One request rebuilds it while others wait",
+  "Giving every entry a much longer TTL",
+  "Turning the cache off during traffic peaks",
+  "Switching eviction from LRU to LFU",
+]
+answer = 0
+explanation = "Letting one request rebuild the entry stops the rest from all going to the database at the same moment."
+quote = "letting only one request rebuild the entry while others wait or get the old value"
+
+[[questions]]
+id = "jitter"
+section = 5
+bloom = "remember"
+question = "Adding random jitter to expiry times helps keep many entries from expiring at the same moment."
+answer = true
+explanation = "Entries cached together with the same TTL would otherwise expire together and miss together."
+quote = "adding random jitter to expiry times so many entries don't expire together"
+
+[[questions]]
+id = "cold-cache"
+section = 5
+bloom = "analyze_evaluate"
+question = "The cache restarts empty during peak traffic. What is the risk?"
+options = [
+  "None: it refills itself on the next reads",
+  "Every write since the restart is lost",
+  "Clients are served stale data for a while",
+  "The database gets the full load at once",
+]
+answer = 3
+explanation = "The database may only cope because the cache absorbs most reads; with an empty cache, all of them reach it."
+quote = "the full load hits a database that may not be able to take it"

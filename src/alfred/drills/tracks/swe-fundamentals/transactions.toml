@@ -1,0 +1,110 @@
+# Each question cites a section of transactions.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "atomicity"
+section = 1
+bloom = "remember"
+question = "Which ACID property means all of a transaction's changes happen or none do?"
+options = [
+  "Durability",
+  "Consistency",
+  "Isolation",
+  "Atomicity",
+]
+answer = 3
+explanation = "Atomicity makes the transaction all-or-nothing."
+quote = "atomicity, where all of a transaction's changes happen or none do"
+
+[[questions]]
+id = "durability"
+section = 1
+bloom = "understand_apply"
+question = "What does durability guarantee?"
+options = [
+  "Transactions never wait on each other",
+  "Committed changes survive a crash",
+  "Every constraint is checked twice",
+  "Reads always return the newest value",
+]
+answer = 1
+explanation = "Once a commit is acknowledged, the change isn't lost if the database crashes."
+quote = "durability, where committed changes survive a crash"
+
+[[questions]]
+id = "dirty"
+section = 2
+bloom = "remember"
+question = "What is a dirty read?"
+options = [
+  "Reading the same row twice inside one transaction",
+  "Reading a row that was deleted a long time before",
+  "Seeing another transaction's uncommitted changes",
+  "Reading from a replica that has fallen out of date",
+]
+answer = 2
+explanation = "A dirty read sees work that may still be rolled back."
+quote = "A dirty read sees another transaction's uncommitted changes"
+
+[[questions]]
+id = "lost-update"
+section = 2
+bloom = "analyze_evaluate"
+question = "Two transactions each read a stock count of 5, subtract one and write 4. What anomaly is this?"
+options = [
+  "A lost update",
+  "A dirty read",
+  "A phantom read",
+  "A deadlock",
+]
+answer = 0
+explanation = "Both read the same value and the second write overwrote the first; the count should be 3."
+quote = "A lost update happens when two transactions read a value, both change it and the second write overwrites the first"
+
+[[questions]]
+id = "postgres-default"
+section = 3
+bloom = "remember"
+question = "Serializable is the default isolation level in PostgreSQL."
+answer = false
+explanation = "PostgreSQL defaults to read committed; serializable is the strongest level."
+quote = "Read committed, the default in PostgreSQL, prevents dirty reads"
+
+[[questions]]
+id = "serializable-cost"
+section = 3
+bloom = "understand_apply"
+question = "What is the cost of serializable isolation?"
+options = [
+  "Committed changes may be lost if the database crashes",
+  "More waiting, or more transactions aborted and retried",
+  "Dirty reads become possible again for every transaction",
+  "Constraints are no longer checked when transactions commit",
+]
+answer = 1
+explanation = "The strongest guarantee comes with less concurrency."
+quote = "at the cost of more waiting or more transactions aborted and retried"
+
+[[questions]]
+id = "optimistic"
+section = 4
+bloom = "analyze_evaluate"
+question = "Users rarely edit the same document at the same time. Which locking fits?"
+options = [
+  "A table lock held for the whole session",
+  "Pessimistic: lock every row before reading it",
+  "No locking, and accept every lost update",
+  "Optimistic: check a version number on update",
+]
+answer = 3
+explanation = "Optimistic locking suits data that rarely conflicts; conflicts are detected and retried."
+quote = "Optimistic suits data that rarely conflicts"
+
+[[questions]]
+id = "saga"
+section = 5
+bloom = "understand_apply"
+question = "A saga undoes earlier steps with compensating actions when a later step fails."
+answer = true
+explanation = "Across services there's no single transaction, so each step has a compensating action, such as a refund."
+quote = "each failure triggers compensating actions that undo the earlier steps"

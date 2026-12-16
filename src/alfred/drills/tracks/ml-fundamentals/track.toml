@@ -1,0 +1,4 @@
+# The machine learning basics behind AI engineering interviews. Topics are listed in the order
+# they appear in the app.
+name = "ML fundamentals"
+topics = ["generalization", "training", "metrics", "data-pitfalls", "neural-networks", "transformers"]

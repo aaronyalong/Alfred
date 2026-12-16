@@ -44,6 +44,44 @@ checks. But they overlap the bank: five short sections hold only so many facts, 
 questions mostly re-test the same ones in new wording. Useful once the bank's wording is
 memorized; richer notes, or showing the model the bank to avoid, would make them newer.
 
+**System design, the same day:** a second track with seven topics (load balancing, caching,
+replication, sharding, consistency and CAP, message queues, rate limiting) and 63
+questions. With the lesson from the first track applied while writing, all 63 passed the
+checks on the first run, the right answer is the longest option in 3 of 49, answers are
+spread over all four positions, and true/false answers are split 7 and 7.
+
+**Then the rest, in one go:** system design grew to 13 topics (API design, CDNs, SQL and
+NoSQL, indexes, object storage and unique IDs added), AI engineering to 9 (LLM basics,
+fine-tuning versus prompting, inference cost and latency, safety), and two new tracks
+arrived: SWE fundamentals (complexity, data structures, algorithm patterns, operating
+systems, concurrency, networking, transactions) and ML fundamentals (generalization,
+training, metrics, data pitfalls, neural networks, transformers). That makes 4 tracks, 35
+topics and 294 questions, all passing the checks.
+
+| Track | Topics | Questions | Right answer longest | True/false |
+|---|---|---|---|---|
+| AI engineering | 9 | 79 | 4 of 61 | 9 / 9 |
+| System design | 13 | 111 | 4 of 85 | 13 / 13 |
+| SWE fundamentals | 7 | 56 | 0 of 42 | 7 / 7 |
+| ML fundamentals | 6 | 48 | 0 of 36 | 6 / 6 |
+
+The longest-option tell came back in every first draft: 20 of 36 for the new system design
+topics, 12 of 42 for SWE fundamentals and 14 of 36 for ML fundamentals. In each case,
+lengthening the wrong options fixed it; the right answers were left as they were. Writing
+plausible distractors as long as the answer takes deliberate effort, so the stats are
+checked after every batch.
+
+**Order:** topics now appear in the order `track.toml` lists them, even when one is added
+later. Loading sets each record's creation time from its position, since the app sorts by
+creation time. Tracks are listed alphabetically.
+
+**New questions that don't repeat:** a set written by Claude now sees the questions already
+asked on that document (up to 60, newest first; the bank counts) and is told to cover what
+they leave out. It applies to course documents too, so a second set on one lecture covers
+new ground. The list goes after the cached document and topic map, so caching still works.
+It adds about 200 tokens for a 9-question bank. Not yet tried on the real API: the test
+only checks that the list is sent.
+
 **Not checked yet:** the notes' content by a second reader. Every quote is checked by
 code, but whether the notes are right is only as good as their writing.
 

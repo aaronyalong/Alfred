@@ -1,0 +1,125 @@
+# Each question cites a section of rate-limiting.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "why-not"
+section = 1
+bloom = "understand_apply"
+question = "Which of these is NOT a reason for rate limiting?"
+options = [
+  "Making each request faster",
+  "Keeping one heavy user from crowding out others",
+  "Controlling costs",
+  "Protecting the service from overload",
+]
+answer = 0
+explanation = "Rate limiting rejects some requests; it doesn't speed up the ones it lets through."
+quote = "It protects a service from overload, whether from a bug, a misbehaving client or an attack, keeps one heavy user from crowding out the others, and controls costs."
+
+[[questions]]
+id = "status-code"
+section = 1
+bloom = "remember"
+question = "Which HTTP status code usually means a request was rate limited?"
+options = [
+  "403",
+  "503",
+  "429",
+  "404",
+]
+answer = 2
+explanation = "429 Too Many Requests, often with a Retry-After header."
+quote = "usually rejected with HTTP status 429, Too Many Requests"
+
+[[questions]]
+id = "window-edge"
+section = 2
+bloom = "analyze_evaluate"
+question = "A fixed window allows 100 requests per minute. About how many can a client send within a few seconds?"
+options = [
+  "About 100, a single full window",
+  "About 200, across two windows",
+  "About 50, half of one window",
+  "Zero: fixed windows block bursts",
+]
+answer = 1
+explanation = "A full allowance at the end of one minute and another at the start of the next lands two windows' worth in seconds."
+quote = "twice the limit within a few seconds"
+
+[[questions]]
+id = "bucket-size"
+section = 3
+bloom = "understand_apply"
+question = "In a token bucket, what does the bucket's size control?"
+options = [
+  "The average request rate",
+  "How many clients share one bucket",
+  "How long requests wait",
+  "How big a burst is allowed",
+]
+answer = 3
+explanation = "A full bucket can be spent at once, so its size is the largest burst; the refill rate sets the average."
+quote = "The bucket's size sets how big a burst is allowed"
+
+[[questions]]
+id = "leaky-bucket"
+section = 3
+bloom = "understand_apply"
+question = "A leaky bucket delays requests to smooth them into an even flow, rather than allowing bursts."
+answer = true
+explanation = "Requests drain from a queue at a fixed rate, so bursts wait instead of passing through."
+quote = "smooths traffic into an even flow but delays requests instead of allowing bursts"
+
+[[questions]]
+id = "per-server"
+section = 4
+bloom = "analyze_evaluate"
+question = "Each of 10 servers enforces 100 requests a minute in its own memory, and a client's requests are spread across all 10. What limit does the client really get?"
+options = [
+  "About 100 a minute",
+  "About 10 a minute",
+  "About 1,000 a minute",
+  "Unlimited, in practice",
+]
+answer = 2
+explanation = "Each server counts only what it sees, so the client gets 100 on each of the ten."
+quote = "a client spread over ten servers gets ten times the limit"
+
+[[questions]]
+id = "redis-latency"
+section = 4
+bloom = "understand_apply"
+question = "A shared counter in Redis adds no latency, since Redis keeps it in memory."
+answer = false
+explanation = "Redis is fast, but reaching it is still a network call on every request."
+quote = "The shared store adds a network call to each request"
+
+[[questions]]
+id = "local-sync"
+section = 4
+bloom = "understand_apply"
+question = "What does counting locally and syncing with the shared store periodically give up?"
+options = [
+  "Exactness: a small overshoot for speed",
+  "Any protection at all against bursts",
+  "The ability to send Retry-After headers",
+  "Support for limits per API key",
+]
+answer = 0
+explanation = "Between syncs each server counts on its own, so the total can briefly pass the limit."
+quote = "accepts a small overshoot in exchange for speed"
+
+[[questions]]
+id = "retry-storm"
+section = 5
+bloom = "analyze_evaluate"
+question = "Thousands of rate-limited clients all retry after exactly one second. What should they do instead?"
+options = [
+  "Retry right away, as often as possible",
+  "Open more connections to spread the load",
+  "All retry after exactly two seconds",
+  "Back off longer each time, with jitter",
+]
+answer = 3
+explanation = "Exponential backoff with jitter spreads the retries out, so they don't arrive as one wave."
+quote = "with random jitter so many clients don't retry at the same moment"

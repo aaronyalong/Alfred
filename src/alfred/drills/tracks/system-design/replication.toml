@@ -1,0 +1,125 @@
+# Each question cites a section of replication.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "why-not"
+section = 1
+bloom = "understand_apply"
+question = "Which of these is NOT a reason to replicate data?"
+options = [
+  "Making every write faster",
+  "Spreading read traffic across copies",
+  "Placing copies near users to cut latency",
+  "Surviving the failure of a machine",
+]
+answer = 0
+explanation = "Writes must reach the copies, so replication can make writes slower, never faster."
+quote = "It protects against losing data when a machine fails, keeps the service available during failures, and can spread read traffic across the copies."
+
+[[questions]]
+id = "leader-bottleneck"
+section = 2
+bloom = "understand_apply"
+question = "In single-leader replication, what limits write throughput?"
+options = [
+  "Reads block writes on every copy",
+  "Followers must all vote on each write first",
+  "Every write goes through the one leader",
+  "Conflicting writes need resolving",
+]
+answer = 2
+explanation = "All writes go to the leader, so it caps write throughput however many followers there are."
+quote = "the leader is a bottleneck for writes"
+
+[[questions]]
+id = "multi-leader-cost"
+section = 2
+bloom = "analyze_evaluate"
+question = "What do multi-leader designs need that single-leader ones don't?"
+options = [
+  "Synchronous replication between all nodes",
+  "A way to resolve conflicting writes",
+  "Much more disk space on every node",
+  "A load balancer in front of each leader",
+]
+answer = 1
+explanation = "With several nodes accepting writes, two can change the same data at once, and the conflict must be resolved."
+quote = "at the cost of having to resolve conflicting writes to the same data"
+
+[[questions]]
+id = "async-loss"
+section = 3
+bloom = "understand_apply"
+question = "With asynchronous replication, what can happen when the leader fails?"
+options = [
+  "Nothing: every write is on two machines",
+  "Every read fails until the leader is back",
+  "Followers refuse all writes from then on",
+  "Recent writes not yet copied are lost",
+]
+answer = 3
+explanation = "The leader confirmed those writes without waiting for a follower, so they existed only on the leader."
+quote = "writes that hadn't reached a follower yet can be lost"
+
+[[questions]]
+id = "sync-stall"
+section = 3
+bloom = "understand_apply"
+question = "With synchronous replication, a slow follower can stall writes on the leader."
+answer = true
+explanation = "The leader waits for the follower's confirmation before reporting success, so a slow follower slows every write."
+quote = "a slow or down follower can stall writes"
+
+[[questions]]
+id = "vanishing-change"
+section = 4
+bloom = "analyze_evaluate"
+question = "A user saves a change and reloads; the change seems to vanish, then appears a moment later. What is the likely cause?"
+options = [
+  "The write was lost, then replayed later",
+  "The client sent the save twice",
+  "Replication lag on a follower read",
+  "The leader rejected the first write",
+]
+answer = 2
+explanation = "The reload was served by a follower that hadn't received the write yet."
+quote = "the read goes to a follower that doesn't have it yet, so the change seems to vanish"
+
+[[questions]]
+id = "read-your-writes"
+section = 4
+bloom = "remember"
+question = "How can read-your-writes consistency be provided?"
+options = [
+  "Reading a user's recent changes from the leader",
+  "Adding more followers so that each one lags less",
+  "Sending every read to a random follower",
+  "Turning replication off for that user",
+]
+answer = 0
+explanation = "The leader always has the user's latest writes, so reading those from it avoids lag."
+quote = "for example by reading a user's own recent changes from the leader"
+
+[[questions]]
+id = "split-brain"
+section = 5
+bloom = "understand_apply"
+question = "Automatic failover can't cause split brain, because only one node ever accepts writes."
+answer = false
+explanation = "If the old leader was only cut off, it may keep accepting writes while a new leader does too."
+quote = "it risks split brain: if the old leader was only cut off rather than down, two nodes may both accept writes"
+
+[[questions]]
+id = "majority"
+section = 5
+bloom = "understand_apply"
+question = "How does a majority vote help avoid split brain?"
+options = [
+  "It removes the need for any leader",
+  "It makes every failover finish faster",
+  "It copies each write to every node in the cluster",
+  "Only one side of a split can win a majority",
+]
+answer = 3
+explanation = "A network split leaves at most one side with more than half the nodes, so at most one leader can be elected."
+quote = "so only one side of a network split can elect a leader"

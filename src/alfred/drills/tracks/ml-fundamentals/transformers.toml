@@ -1,0 +1,110 @@
+# Each question cites a section of transformers.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "why"
+section = 1
+bloom = "understand_apply"
+question = "What did transformers improve over recurrent networks?"
+options = [
+  "They read sequences one token at a time, but more carefully",
+  "They process all positions at once, linking distant words",
+  "They need no training data at all for language tasks",
+  "They remove the need for GPUs during training and inference",
+]
+answer = 1
+explanation = "Parallel processing and direct attention between positions replaced step-by-step reading."
+quote = "A transformer processes all positions of a sequence at once"
+
+[[questions]]
+id = "qkv"
+section = 2
+bloom = "remember"
+question = "Into which three vectors is each token projected in self-attention?"
+options = [
+  "Mean, variance and bias",
+  "Input, hidden and output",
+  "Query, key and value",
+  "Encoder, decoder and head",
+]
+answer = 2
+explanation = "Queries are compared with keys; the weights then mix the values."
+quote = "a query, a key and a value"
+
+[[questions]]
+id = "attention-output"
+section = 2
+bloom = "understand_apply"
+question = "What is a token's new representation after self-attention?"
+options = [
+  "A weighted sum of the values",
+  "The key of the most similar token",
+  "The average of all of the queries",
+  "Its own embedding, left unchanged",
+]
+answer = 0
+explanation = "Softmax weights from query-key scores mix every token's value."
+quote = "the token's new representation is the weighted sum of the values"
+
+[[questions]]
+id = "quadratic"
+section = 2
+bloom = "understand_apply"
+question = "The cost of attention grows with the square of the sequence length."
+answer = true
+explanation = "Every token attends to every other, which is one reason long contexts are expensive."
+quote = "the cost of attention grows with the square of the sequence length"
+
+[[questions]]
+id = "multi-head"
+section = 3
+bloom = "understand_apply"
+question = "Why use multi-head attention?"
+options = [
+  "It makes attention ignore the order of the tokens",
+  "Different heads can track different relationships",
+  "It reduces the cost of attention from quadratic to linear",
+  "It lets the model skip its feed-forward layers entirely",
+]
+answer = 1
+explanation = "Each head has its own projections, so heads can specialize."
+quote = "so different heads can track different relationships"
+
+[[questions]]
+id = "order"
+section = 3
+bloom = "understand_apply"
+question = "Attention alone tells the model the order of the tokens, so no positional information is needed."
+answer = false
+explanation = "Attention ignores order; positional encodings or embeddings supply it."
+quote = "Attention itself ignores order"
+
+[[questions]]
+id = "block"
+section = 4
+bloom = "remember"
+question = "What does each transformer block contain?"
+options = [
+  "An encoder for the input and a separate decoder for the output in every block",
+  "A convolution layer, followed by a pooling layer and then a recurrent layer",
+  "Only a single attention layer, with nothing else around it in the block",
+  "Attention and a feed-forward network, with residuals and normalization",
+]
+answer = 3
+explanation = "Residual connections and layer normalization keep deep stacks trainable."
+quote = "Each block has an attention layer and a feed-forward network applied to each position"
+
+[[questions]]
+id = "causal"
+section = 5
+bloom = "analyze_evaluate"
+question = "Why do decoder models like GPT and Claude use causal masking?"
+options = [
+  "So each token sees only earlier ones, for generation",
+  "So each token sees the whole input, for classification",
+  "So the model can process images as well as text",
+  "So attention costs less than the feed-forward layer",
+]
+answer = 0
+explanation = "Attending only to earlier tokens is what lets them generate text one token at a time."
+quote = "so each token attends only to earlier ones, which lets them generate text one token at a time"

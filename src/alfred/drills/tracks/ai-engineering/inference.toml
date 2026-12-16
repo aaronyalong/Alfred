@@ -1,0 +1,125 @@
+# Each question cites a section of inference.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "output-price"
+section = 1
+bloom = "remember"
+question = "Output tokens usually cost more than input tokens."
+answer = true
+explanation = "Output tokens are typically priced several times higher than input tokens."
+quote = "output tokens usually costing several times as much as input tokens"
+
+[[questions]]
+id = "cost-lever"
+section = 1
+bloom = "understand_apply"
+question = "Which is usually the biggest single lever on cost?"
+options = [
+  "The JSON schema",
+  "The temperature setting",
+  "The order of the messages",
+  "The choice of model",
+]
+answer = 3
+explanation = "Smaller models can cost a small fraction of the largest and are often good enough for simple tasks."
+quote = "Model choice is the biggest lever"
+
+[[questions]]
+id = "slow-answer"
+section = 2
+bloom = "analyze_evaluate"
+question = "A response is slow even though its prompt is short. What is the most likely cause?"
+options = [
+  "The prompt is too short to be cached",
+  "Temperature is set to 0, which is slower",
+  "A long answer, produced token by token",
+  "The model's vocabulary is too small",
+]
+answer = 2
+explanation = "Generation time grows with the number of output tokens, since they are produced one at a time."
+quote = "Output is produced one token at a time, so a long answer is slow even on a fast model."
+
+[[questions]]
+id = "streaming"
+section = 2
+bloom = "understand_apply"
+question = "What does streaming improve?"
+options = [
+  "How soon the user sees the answer begin",
+  "The cost of each request",
+  "The total time to generate the full answer",
+  "The accuracy of the answer",
+]
+answer = 0
+explanation = "The full answer takes as long as before, but its first words appear almost at once."
+quote = "the user sees the response start almost at once"
+
+[[questions]]
+id = "cache-miss"
+section = 3
+bloom = "analyze_evaluate"
+question = "A system prompt starts with the current timestamp, and the prompt cache never hits. Why?"
+options = [
+  "Cached prefixes only last for a single request",
+  "System prompts are never cached",
+  "Timestamps can't be tokenized",
+  "The prefix changes on every request",
+]
+answer = 3
+explanation = "Caching matches exact prefixes, so text that changes at the start breaks the cache for everything after it."
+quote = "anything that changes, such as a timestamp near the start of the prompt, breaks the cache for everything after it"
+
+[[questions]]
+id = "cache-order"
+section = 3
+bloom = "understand_apply"
+question = "To get the most from prompt caching, put variable content first and stable content last."
+answer = false
+explanation = "It's the other way round: stable content first, so the shared prefix is as long as possible."
+quote = "Put stable content first and variable content last."
+
+[[questions]]
+id = "overnight"
+section = 4
+bloom = "analyze_evaluate"
+question = "You need 50,000 product descriptions labeled by tomorrow morning. What is cheapest?"
+options = [
+  "Send them one at a time, as fast as possible",
+  "A batch API, at a lower price",
+  "Streaming every request",
+  "The largest model, so nothing needs retrying",
+]
+answer = 1
+explanation = "The work isn't urgent, so asynchronous batch processing at a lower price fits."
+quote = "Batch APIs process requests asynchronously, usually within hours, at a lower price than individual requests."
+
+[[questions]]
+id = "per-task"
+section = 5
+bloom = "analyze_evaluate"
+question = "A cheap model needs three tries on average to get a task right; a pricier one gets it right the first time. How should you compare them?"
+options = [
+  "By price per request",
+  "By output tokens per second",
+  "By cost per completed task",
+  "By the size of each model",
+]
+answer = 2
+explanation = "Retries multiply the cheap model's cost, so only cost per finished task compares them fairly."
+quote = "Measure cost per completed task, not per request"
+
+[[questions]]
+id = "routing"
+section = 5
+bloom = "understand_apply"
+question = "What does model routing do?"
+options = [
+  "Picks the cheapest model good enough per request",
+  "Sends every request to the largest model",
+  "Spreads requests evenly across regions",
+  "Retries each failed request with another provider",
+]
+answer = 0
+explanation = "Easy requests go to a small model and hard ones to a large one, so each pays only for what it needs."
+quote = "Routing sends each request to the cheapest model that handles it well"

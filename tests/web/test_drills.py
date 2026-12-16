@@ -161,4 +161,26 @@ def test_claude_can_write_new_questions_from_the_notes(
 
     written = client.get(f"/api/sets/{created.json()['id']}").json()
     assert (written["origin"], written["status"], written["questions"]) == ("generated", "ready", 1)
-    assert len(claude.requests) == 1
+    (request,) = claude.requests
+    # The bank's questions are shown as already asked, so new ones cover other ground.
+    already = [
+        b["text"] for b in request["messages"][0]["content"] if "<already_asked>" in b["text"]
+    ]
+    assert len(already) == 1
+    assert "- What happens on a cache miss in cache-aside?" in already[0]
+
+
+def test_topics_appear_in_the_order_of_track_toml_even_when_added_later(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    load(sessions, track_dir)
+    notes = (track_dir / "caching.md").read_text().replace("# Caching", "# Basics", 1)
+    (track_dir / "basics.md").write_text(notes)
+    (track_dir / "basics.toml").write_text((track_dir / "caching.toml").read_text())
+    (track_dir / "track.toml").write_text(
+        'name = "System design"\ntopics = ["basics", "caching"]\n'
+    )
+    load(sessions, track_dir)
+
+    space = drills(client)
+    assert [d["name"] for d in space["documents"]] == ["Basics", "Caching"]

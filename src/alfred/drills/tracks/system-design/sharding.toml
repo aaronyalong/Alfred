@@ -1,0 +1,125 @@
+# Each question cites a section of sharding.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "writes"
+section = 1
+bloom = "understand_apply"
+question = "What does sharding do that adding read replicas doesn't?"
+options = [
+  "It spreads the write load across machines",
+  "It makes every read on one machine faster",
+  "It keeps several full copies of each row",
+  "It removes the need for any backups at all",
+]
+answer = 0
+explanation = "Replicas copy all the data, so every write still reaches each one; shards each take only their part of the writes."
+quote = "since adding read replicas doesn't help with writes"
+
+[[questions]]
+id = "versus-replication"
+section = 1
+bloom = "remember"
+question = "How do sharding and replication differ?"
+options = [
+  "They are two names for the same technique",
+  "Sharding copies the same data; replication divides it",
+  "Replication copies the same data; sharding divides it",
+  "Replication is for writes; sharding is for reads",
+]
+answer = 2
+explanation = "Replication keeps copies of the same data; sharding gives each machine a different part. They are often combined."
+quote = "Replication copies the same data; sharding divides it."
+
+[[questions]]
+id = "date-key"
+section = 2
+bloom = "analyze_evaluate"
+question = "A logging system shards its events by date. What problem does this create?"
+options = [
+  "Old shards get deleted far too early",
+  "All new writes hit today's shard",
+  "Range queries by date become very slow",
+  "Every event gets stored on all shards",
+]
+answer = 1
+explanation = "Every new event has today's date, so one shard takes all the writes while the others sit idle."
+quote = "Sharding by date, for example, sends every new write to the shard holding today, while the others sit idle."
+
+[[questions]]
+id = "hash-downside"
+section = 3
+bloom = "understand_apply"
+question = "What is the downside of hash partitioning?"
+options = [
+  "Keys are spread unevenly",
+  "It can't be combined with replication",
+  "Hashing is too slow for large datasets",
+  "A range query has to ask every shard",
+]
+answer = 3
+explanation = "Hashing scatters neighboring keys across shards, so a range of keys can be anywhere."
+quote = "so a range query has to ask every shard"
+
+[[questions]]
+id = "range-queries"
+section = 3
+bloom = "understand_apply"
+question = "Range partitioning makes range queries efficient, because neighboring keys sit together."
+answer = true
+explanation = "A range of keys lives on one shard, or a few neighboring ones."
+quote = "Range queries are efficient because neighboring keys sit together"
+
+[[questions]]
+id = "secondary-index"
+section = 4
+bloom = "analyze_evaluate"
+question = "Users are sharded by user ID. How do you find a user by email without asking every shard?"
+options = [
+  "Hash the email address to choose a shard",
+  "Store a full copy of every user on every shard",
+  "A secondary index from email to user ID",
+  "Use range partitioning on user ID",
+]
+answer = 2
+explanation = "The index turns the email into the shard key, so the query goes to one shard."
+quote = "a secondary index that maps the other field to the shard key"
+
+[[questions]]
+id = "scatter-gather"
+section = 4
+bloom = "understand_apply"
+question = "Why does a query without the shard key get worse as shards are added?"
+options = [
+  "It must ask every shard, and there are more",
+  "Each shard gets slower as its data shrinks",
+  "The shard key changes when shards are added",
+  "Indexes are dropped every time data moves",
+]
+answer = 0
+explanation = "The query is sent to every shard and the results merged, so its cost grows with the number of shards."
+quote = "has to be sent to every shard and the results merged, which is slower and gets worse as shards are added"
+
+[[questions]]
+id = "mod-n"
+section = 5
+bloom = "analyze_evaluate"
+question = "Why is assigning keys by hash(key) mod N a trap?"
+options = [
+  "It needs a central coordinator",
+  "Hash values collide far too often",
+  "It can't handle keys that are strings",
+  "Changing N moves almost every key",
+]
+answer = 3
+explanation = "When N changes, the remainder changes for almost every key, so nearly all the data has to move."
+quote = "changing the number of machines changes the home of almost every key"
+
+[[questions]]
+id = "consistent-moves"
+section = 5
+bloom = "understand_apply"
+question = "With consistent hashing, adding a machine moves most of the data to it."
+answer = false
+explanation = "Only a small share of the data moves, which is the point of consistent hashing."
+quote = "so only a small share of the data has to move"

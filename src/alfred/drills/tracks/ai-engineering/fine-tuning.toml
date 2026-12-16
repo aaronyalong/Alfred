@@ -1,0 +1,125 @@
+# Each question cites a section of fine-tuning.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "definition"
+section = 1
+bloom = "remember"
+question = "What does fine-tuning change?"
+options = [
+  "Only the system prompt sent with every request",
+  "The model's weights, via training on examples",
+  "The tokenizer's vocabulary of tokens",
+  "The documents in the retrieval index",
+]
+answer = 1
+explanation = "Fine-tuning continues training, so the model's weights change and its default behavior with them."
+quote = "changing its weights"
+
+[[questions]]
+id = "prompt-first"
+section = 2
+bloom = "understand_apply"
+question = "Why should most applications start with prompting rather than fine-tuning?"
+options = [
+  "Fine-tuned models can't follow instructions",
+  "Fine-tuning can't change a model's output style",
+  "Prompting always gives better results",
+  "It's fast to change and needs no training data",
+]
+answer = 3
+explanation = "Prompts can be changed in minutes, need no dataset, and work with new models as soon as they ship."
+quote = "because it is fast to change, needs no training data and works with the newest models as soon as they are released"
+
+[[questions]]
+id = "retrain"
+section = 2
+bloom = "understand_apply"
+question = "A fine-tuned model has to be trained again when you move to a new base model."
+answer = true
+explanation = "The fine-tune changes one model's weights, so a new base model needs its own fine-tune."
+quote = "every change of base model means training again"
+
+[[questions]]
+id = "best-case"
+section = 3
+bloom = "analyze_evaluate"
+question = "Which of these is the best case for fine-tuning?"
+options = [
+  "Answering questions on docs that change every week",
+  "Writing a one-off summary of a single report",
+  "A narrow task with thousands of labeled examples",
+  "A task you can fully describe in two sentences",
+]
+answer = 2
+explanation = "Behavior that is easy to show with many examples but hard to describe is what fine-tuning teaches well."
+quote = "such as a precise output style, a narrow classification task or a domain's way of writing"
+
+[[questions]]
+id = "smaller-model"
+section = 3
+bloom = "understand_apply"
+question = "What can fine-tuning do for cost and speed?"
+options = [
+  "Let a small model match a big one on one task",
+  "Make any model faster on every kind of task",
+  "Remove per-token charges for the fine-tuned model",
+  "Raise the model's maximum context window",
+]
+answer = 0
+explanation = "On one narrow task, a fine-tuned small model can match a large one at a fraction of the cost and latency."
+quote = "make a smaller, cheaper and faster model match a larger one on one narrow task"
+
+[[questions]]
+id = "knowledge"
+section = 4
+bloom = "analyze_evaluate"
+question = "A support bot must answer from product docs that are updated every week. Fine-tuning or retrieval?"
+options = [
+  "Fine-tuning, retrained on the docs each week",
+  "Fine-tuning, since it is best at adding facts",
+  "Neither: raise the temperature instead",
+  "Retrieval: updates at once, cites sources",
+]
+answer = 3
+explanation = "Fine-tuning teaches behavior better than facts; retrieval picks up changes immediately and can cite them."
+quote = "To give a model knowledge that changes, such as product documentation, retrieval is usually the better tool"
+
+[[questions]]
+id = "noisy-data"
+section = 5
+bloom = "understand_apply"
+question = "Thousands of noisy examples usually beat a few hundred clean ones, because more data always wins."
+answer = false
+explanation = "The model learns the mistakes along with everything else, so clean and consistent beats large and noisy."
+quote = "a few hundred clean, consistent examples often do better than thousands of noisy ones, because the model learns the mistakes too"
+
+[[questions]]
+id = "baseline"
+section = 5
+bloom = "analyze_evaluate"
+question = "What should a fine-tuned model be compared against?"
+options = [
+  "The base model with no prompt at all",
+  "A well-prompted base model",
+  "The training examples it learned from",
+  "A model with a higher temperature",
+]
+answer = 1
+explanation = "The real alternative to fine-tuning is good prompting, so that is the bar it has to clear."
+quote = "compare the fine-tuned model against a well-prompted base model, since that is the alternative it has to beat"
+
+[[questions]]
+id = "lora"
+section = 5
+bloom = "understand_apply"
+question = "What makes LoRA cheaper than full fine-tuning?"
+options = [
+  "It skips the evaluation step entirely",
+  "It only needs a handful of examples",
+  "It trains a small set of extra weights",
+  "It uses a smaller, faster tokenizer",
+]
+answer = 2
+explanation = "Training a few extra weights instead of all of them cuts the compute, and one base model can serve many variants."
+quote = "train a small number of extra weights instead of all of them"

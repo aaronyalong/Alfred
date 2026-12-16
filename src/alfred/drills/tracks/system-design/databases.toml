@@ -1,0 +1,110 @@
+# Each question cites a section of databases.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "default"
+section = 1
+bloom = "analyze_evaluate"
+question = "Which is the strongest default for an app with orders, payments and accounts?"
+options = [
+  "A key-value store, for its speed",
+  "A relational database",
+  "A wide-column store, for write volume",
+  "A search engine, for flexible queries",
+]
+answer = 1
+explanation = "Related data where correctness matters suits joins and transactions."
+quote = "especially when data is related and correctness matters, as with orders, payments and accounts"
+
+[[questions]]
+id = "transactions"
+section = 1
+bloom = "remember"
+question = "What does a transaction guarantee for several changes?"
+options = [
+  "They run in parallel on different machines",
+  "They are applied in alphabetical order",
+  "They all happen, or none of them do",
+  "They are copied to every replica at once",
+]
+answer = 2
+explanation = "A transaction keeps several changes all-or-nothing."
+quote = "transactions that keep several changes all-or-nothing"
+
+[[questions]]
+id = "document"
+section = 2
+bloom = "understand_apply"
+question = "What does a document database make easy?"
+options = [
+  "Storing and fetching data read together, in one piece",
+  "Joining many tables together in a single query",
+  "Enforcing a single strict schema across every record",
+  "Running full-text search across all of the stored text",
+]
+answer = 0
+explanation = "Data read together, like a product with its options, is stored and fetched as one document without joins."
+quote = "can be stored and fetched together without joins"
+
+[[questions]]
+id = "key-value-queries"
+section = 2
+bloom = "understand_apply"
+question = "A key-value store is fast at looking items up by key but offers little querying beyond that."
+answer = true
+explanation = "Key lookups are fast and scale out easily; richer queries are where it falls short."
+quote = "but offers little querying beyond the key"
+
+[[questions]]
+id = "wide-column"
+section = 3
+bloom = "analyze_evaluate"
+question = "A system ingests millions of sensor writes per second across many machines. Which store is built for that?"
+options = [
+  "A single large relational database server",
+  "A wide-column store like Cassandra",
+  "A graph database built for connected data",
+  "A document store running on one big server",
+]
+answer = 1
+explanation = "Wide-column stores are built for very high write volumes spread across many machines."
+quote = "built for very high write volumes spread across many machines"
+
+[[questions]]
+id = "schemaless"
+section = 4
+bloom = "understand_apply"
+question = "Because NoSQL stores are schemaless, applications don't have to think about the shape of their data."
+answer = false
+explanation = "The schema moves into the application, which must handle documents of different shapes."
+quote = "it moves into the application, which must handle documents of different shapes"
+
+[[questions]]
+id = "new-query"
+section = 5
+bloom = "analyze_evaluate"
+question = "Six months in, product wants a report your NoSQL design never planned for. What is the likely problem?"
+options = [
+  "NoSQL stores can't return more than one item per query",
+  "Reports need a single transaction across every item",
+  "The data has to be moved to a new region before reporting",
+  "Queries the design didn't plan for can be expensive",
+]
+answer = 3
+explanation = "Designs built around today's access patterns can make new queries costly; relational databases handle unexpected queries better."
+quote = "can make tomorrow's new query expensive"
+
+[[questions]]
+id = "start"
+section = 5
+bloom = "understand_apply"
+question = "Where should choosing a database start?"
+options = [
+  "With the access patterns: what is read and written, and how",
+  "With whichever database is the most popular this year",
+  "With whichever store the team happened to use on its last project",
+  "With the cheapest hosted option the cloud provider offers",
+]
+answer = 0
+explanation = "What is read and written, how often and with what consistency decides which store fits."
+quote = "Start from the access patterns"

@@ -1,0 +1,125 @@
+# Each question cites a section of load-balancing.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "failover"
+section = 1
+bloom = "understand_apply"
+question = "Besides spreading load, how does a load balancer keep a service up when one server fails?"
+options = [
+  "It sends traffic only to the servers that are healthy",
+  "It restarts the failed server automatically",
+  "It copies the failed server's memory to another server",
+  "It queues requests until the server recovers",
+]
+answer = 0
+explanation = "Traffic goes only to servers that pass health checks, so a failed server simply stops receiving requests."
+quote = "keeps the service up when one server fails, because traffic is sent only to the servers that are healthy"
+
+[[questions]]
+id = "route-by-path"
+section = 2
+bloom = "analyze_evaluate"
+question = "You need to send /api requests to one group of servers and /images requests to another. Which kind of load balancer can do this?"
+options = [
+  "Either: both read the URL of each request",
+  "Layer 4, since it forwards connections faster",
+  "Layer 7, since it can route by path",
+  "Neither: routing by path needs DNS",
+]
+answer = 2
+explanation = "Only a layer 7 load balancer reads the HTTP request, so only it can route by path, host or header."
+quote = "It can route by path, host or header"
+
+[[questions]]
+id = "layer-4-limits"
+section = 2
+bloom = "remember"
+question = "What can a layer 4 load balancer NOT do?"
+options = [
+  "Forward TCP connections",
+  "Route requests by URL or header",
+  "Spread connections across several servers",
+  "Use addresses and ports",
+]
+answer = 1
+explanation = "Layer 4 forwards connections by address and port without reading their content, so it can't see URLs or headers."
+quote = "it can't route by URL or header"
+
+[[questions]]
+id = "least-connections"
+section = 3
+bloom = "understand_apply"
+question = "Some requests take seconds and others milliseconds. Which algorithm adapts better than round robin?"
+options = [
+  "Random choice, weighted by server age",
+  "Hashing on the request's URL",
+  "Round robin with a shorter timeout",
+  "Least connections",
+]
+answer = 3
+explanation = "Servers stuck on slow requests have more open connections, so least connections steers new requests away from them."
+quote = "which adapts better when some requests take much longer than others"
+
+[[questions]]
+id = "consistent-hashing"
+section = 3
+bloom = "understand_apply"
+question = "What does consistent hashing improve over plain hashing when a server is added?"
+options = [
+  "Load is spread evenly at every moment",
+  "The hash becomes much faster to compute",
+  "Most clients keep the same server",
+  "Servers no longer need health checks",
+]
+answer = 2
+explanation = "Plain hashing reassigns almost every client when the number of servers changes; consistent hashing moves only a few."
+quote = "Consistent hashing keeps most of those assignments in place when a server is added or removed"
+
+[[questions]]
+id = "failed-checks"
+section = 4
+bloom = "remember"
+question = "A load balancer keeps sending traffic to a server that has failed several health checks in a row, in case it recovers."
+answer = false
+explanation = "It stops sending traffic after several failed checks, and adds the server back once it passes again."
+quote = "stops sending traffic to a server that fails several checks in a row"
+
+[[questions]]
+id = "fragile-check"
+section = 4
+bloom = "analyze_evaluate"
+question = "Every server's health check queries the shared database. What can go wrong?"
+options = [
+  "A database blip marks all servers unhealthy",
+  "Health checks start slowing down every request",
+  "The load balancer stops checking at all",
+  "Servers answer the checks out of order",
+]
+answer = 0
+explanation = "If every check depends on the database, one database problem fails them all, and the load balancer removes every server."
+quote = "a brief database problem can mark every server unhealthy at once"
+
+[[questions]]
+id = "sticky-drawback"
+section = 5
+bloom = "understand_apply"
+question = "What is a drawback of sticky sessions?"
+options = [
+  "They need a shared session store such as Redis",
+  "They force the load balancer to use round robin",
+  "They work only behind layer 4 load balancers",
+  "A user's session is lost if their server fails",
+]
+answer = 3
+explanation = "The session lives in one server's memory, so it disappears with that server; balancing also becomes uneven."
+quote = "a user's session is lost when their server goes down"
+
+[[questions]]
+id = "stateless"
+section = 5
+bloom = "understand_apply"
+question = "With stateless servers, session data lives in a shared store or a signed token, so any server can handle any request."
+answer = true
+explanation = "Moving session data out of server memory removes the need to send a user to the same server."
+quote = "so any server can handle any request"

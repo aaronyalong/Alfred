@@ -1,0 +1,110 @@
+# Each question cites a section of complexity.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "drop-constants"
+section = 1
+bloom = "understand_apply"
+question = "An algorithm does 3n + 5 steps. What is its Big O?"
+options = [
+  "O(n)",
+  "O(3n + 5)",
+  "O(3n)",
+  "O(1)",
+]
+answer = 0
+explanation = "Big O ignores constant factors and smaller terms, so 3n + 5 is O(n)."
+quote = "An algorithm that does 3n + 5 steps is O(n)"
+
+[[questions]]
+id = "binary-search"
+section = 2
+bloom = "remember"
+question = "What is the time complexity of binary search?"
+options = [
+  "O(n log n)",
+  "O(n)",
+  "O(log n)",
+  "O(1)",
+]
+answer = 2
+explanation = "It halves the remaining range each step."
+quote = "O(log n), such as binary search, which halves the problem each step"
+
+[[questions]]
+id = "million"
+section = 2
+bloom = "analyze_evaluate"
+question = "For a million items, roughly how many steps does an O(n²) algorithm take?"
+options = [
+  "About twenty million steps",
+  "About a trillion steps",
+  "About a million steps",
+  "About a thousand steps",
+]
+answer = 1
+explanation = "A million squared is a trillion; O(n log n) would be about twenty million."
+quote = "For a million items, an O(n²) algorithm does about a trillion steps"
+
+[[questions]]
+id = "nested"
+section = 3
+bloom = "understand_apply"
+question = "A loop over n items runs inside another loop over n items. What is the complexity?"
+options = [
+  "O(n)",
+  "O(n log n)",
+  "O(2n)",
+  "O(n²)",
+]
+answer = 3
+explanation = "Nested loops multiply: n times n."
+quote = "a loop over n items inside another loop over n items is O(n²)"
+
+[[questions]]
+id = "sequential"
+section = 3
+bloom = "understand_apply"
+question = "An O(n) loop followed by an O(n²) loop is O(n³) overall."
+answer = false
+explanation = "Sequential steps add, and the largest term wins, so the total is O(n²)."
+quote = "an O(n) loop followed by an O(n²) loop is O(n²)"
+
+[[questions]]
+id = "recursion-space"
+section = 4
+bloom = "analyze_evaluate"
+question = "A recursive function goes n calls deep and stores little in each call. What is its space complexity?"
+options = [
+  "O(1), since each call stores so little",
+  "O(log n), since frames are freed",
+  "O(n), for the stack frames",
+  "O(n²), for the nested calls",
+]
+answer = 2
+explanation = "Each call that is still waiting keeps a stack frame, so n levels use O(n) space."
+quote = "a recursion that goes n calls deep uses O(n) space even if each call stores little"
+
+[[questions]]
+id = "in-place"
+section = 4
+bloom = "remember"
+question = "How much extra space does an algorithm that only swaps elements in place use?"
+options = [
+  "O(1)",
+  "O(n)",
+  "O(log n)",
+  "O(n²)",
+]
+answer = 0
+explanation = "Swapping in place needs only a few variables, however large the input."
+quote = "swapping elements in place uses O(1)"
+
+[[questions]]
+id = "amortized"
+section = 5
+bloom = "understand_apply"
+question = "Appending to a dynamic array has an amortized cost of O(1), even though an occasional append copies the whole array."
+answer = true
+explanation = "Doubling the capacity makes copies rare enough that the average per append stays constant."
+quote = "the amortized cost, is still O(1)"

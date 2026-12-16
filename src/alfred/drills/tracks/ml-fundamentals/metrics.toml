@@ -1,0 +1,110 @@
+# Each question cites a section of metrics.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "fraud-accuracy"
+section = 1
+bloom = "analyze_evaluate"
+question = "1% of transactions are fraud. A model never predicts fraud. What is its accuracy?"
+options = [
+  "About 1%",
+  "About 50%",
+  "About 99%",
+  "It can't be computed",
+]
+answer = 2
+explanation = "It is right on the 99% of legitimate transactions, and useless."
+quote = "a model that never predicts fraud is 99% accurate and useless"
+
+[[questions]]
+id = "false-negative"
+section = 2
+bloom = "remember"
+question = "What is a false negative?"
+options = [
+  "A real positive that the model missed",
+  "A negative that was wrongly flagged",
+  "A negative that was correctly passed",
+  "A positive the model caught correctly",
+]
+answer = 0
+explanation = "False negatives are positives missed."
+quote = "false negatives (positives missed)"
+
+[[questions]]
+id = "precision"
+section = 3
+bloom = "understand_apply"
+question = "What does precision measure?"
+options = [
+  "Of the real negatives, the share that were flagged",
+  "Of real positives, the share that the model caught",
+  "Of all of the predictions, the share that are right",
+  "Of predicted positives, the share that are real",
+]
+answer = 3
+explanation = "Precision: of the emails flagged as spam, how many are spam."
+quote = "Precision is the share of predicted positives that are really positive"
+
+[[questions]]
+id = "screening"
+section = 3
+bloom = "analyze_evaluate"
+question = "A cancer screening test: which metric matters most?"
+options = [
+  "Precision, since false alarms cost most",
+  "Recall, since missing a case is worse",
+  "Accuracy, since it covers every case",
+  "None: all errors cost the same here",
+]
+answer = 1
+explanation = "Missing a real case is worse than a false alarm, so catching cases comes first."
+quote = "A cancer screening favors recall, since missing a case is worse than a false alarm"
+
+[[questions]]
+id = "threshold"
+section = 3
+bloom = "understand_apply"
+question = "Raising the decision threshold usually raises precision and lowers recall."
+answer = true
+explanation = "A stricter threshold flags fewer items, more of them correct, but misses more."
+quote = "Raising the decision threshold usually raises precision and lowers recall"
+
+[[questions]]
+id = "f1"
+section = 4
+bloom = "analyze_evaluate"
+question = "A model has precision 1.0 and recall 0.1. What is its F1 score, roughly?"
+options = [
+  "About 0.55",
+  "About 0.10",
+  "About 0.18",
+  "About 1.0",
+]
+answer = 2
+explanation = "The harmonic mean is pulled toward the lower value, so it isn't the simple average of 0.55."
+quote = "a model with precision 1.0 and recall 0.1 has an F1 of about 0.18, not 0.55"
+
+[[questions]]
+id = "auc-random"
+section = 5
+bloom = "remember"
+question = "An AUC of 0.5 means the model ranks perfectly."
+answer = false
+explanation = "0.5 is random guessing; 1.0 is perfect."
+quote = "0.5 is random guessing and 1.0 is perfect"
+
+[[questions]]
+id = "auc-meaning"
+section = 5
+bloom = "understand_apply"
+question = "What does AUC equal?"
+options = [
+  "The chance a random positive outscores a random negative",
+  "The share of all of the model's predictions that are correct",
+  "The precision of the model at the default 0.5 threshold",
+  "The recall of the model when every single example is flagged",
+]
+answer = 0
+explanation = "AUC summarizes ranking quality across every threshold."
+quote = "It equals the chance that a random positive is scored higher than a random negative"

@@ -17,6 +17,7 @@ from typing import Any
 
 from pydantic import TypeAdapter
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from alfred import jobs, uploads
 from alfred.config import get_settings
@@ -61,6 +62,9 @@ _Source = tuple[uuid.UUID, Document, TopicMap]
 # Questions to store: the document each cites, the question, and why it was rejected (or None).
 _Rows = list[tuple[uuid.UUID, dict[str, Any], list[str] | None]]
 Cost = float | None
+# How many questions already asked on a document the generator sees, newest first: enough
+# to steer it to new ground, few enough to keep the request small.
+_ASKED_LIMIT = 60
 
 
 class JobFailed(Exception):
@@ -236,6 +240,7 @@ class Worker:
                 for d in record.documents
                 if d.status is DocumentStatus.READY
             ]
+            asked = {document_id: _asked(session, document_id) for document_id, _, _ in sources}
         if not sources:
             raise JobFailed("None of the chosen documents is ready.")
 
@@ -243,7 +248,8 @@ class Worker:
             if set_format is SetFormat.INTERVIEW:
                 rows, cost = self._write_interview(sources, count)
             else:
-                rows, cost = self._write_quiz(sources, count, _TRUE_FALSE_SHARES[set_format])
+                share = _TRUE_FALSE_SHARES[set_format]
+                rows, cost = self._write_quiz(sources, count, share, asked)
         except GenerationError as e:
             raise JobFailed(str(e)) from e
         if all(problems is not None for _, _, problems in rows):
@@ -260,15 +266,26 @@ class Worker:
             record.cost_usd = cost
             record.status = SetStatus.READY
 
-    def _write_quiz(self, sources: list[_Source], count: int, share: float) -> tuple[_Rows, Cost]:
-        """Quiz questions, document by document, in proportion to each one's size."""
+    def _write_quiz(
+        self,
+        sources: list[_Source],
+        count: int,
+        share: float,
+        asked: dict[uuid.UUID, list[str]],
+    ) -> tuple[_Rows, Cost]:
+        """Quiz questions, document by document, in proportion to each one's size, steered away
+        from the questions already asked on each."""
         generator = self.make_generator()
         shares = allocate(count, [sum(bool(p.text) for p in doc.pages) for _, doc, _ in sources])
         rows: _Rows = []
         for (document_id, document, topics), n in zip(sources, shares, strict=True):
             if n:
                 questions = generator.generate(
-                    document, count=n, true_false_share=share, topics=topics
+                    document,
+                    count=n,
+                    true_false_share=share,
+                    topics=topics,
+                    asked=asked[document_id],
                 )
                 rows += [
                     (document_id, q.model_dump(mode="json"), None) for q in questions.questions
@@ -324,6 +341,18 @@ class Worker:
         with self.sessions.begin() as session:
             if record := session.get(ResponseRecord, response_id):
                 record.status, record.error = FeedbackStatus.FAILED, error
+
+
+def _asked(session: Session, document_id: uuid.UUID) -> list[str]:
+    """The questions that passed the checks on a document, in any set, newest first."""
+    data = session.scalars(
+        select(QuestionRecord.data)
+        .join(PracticeSet)
+        .where(QuestionRecord.document_id == document_id, QuestionRecord.problems.is_(None))
+        .order_by(PracticeSet.created_at.desc(), QuestionRecord.position)
+        .limit(_ASKED_LIMIT)
+    )
+    return [question["question"] for question in data]
 
 
 def allocate(count: int, weights: list[int]) -> list[int]:

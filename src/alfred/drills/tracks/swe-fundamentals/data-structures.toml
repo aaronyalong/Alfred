@@ -1,0 +1,110 @@
+# Each question cites a section of data-structures.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "array-index"
+section = 1
+bloom = "remember"
+question = "What does reading an array element by index cost?"
+options = [
+  "O(n)",
+  "O(log n)",
+  "O(1)",
+  "O(n log n)",
+]
+answer = 2
+explanation = "Elements sit next to each other in memory, so any index can be reached directly."
+quote = "reading any element by index is O(1)"
+
+[[questions]]
+id = "linked-list"
+section = 1
+bloom = "analyze_evaluate"
+question = "Which operation is a linked list better at than an array?"
+options = [
+  "Reading the i-th element directly",
+  "Inserting at a node you already have",
+  "Scanning every element in order quickly",
+  "Using the CPU cache well for nearby items",
+]
+answer = 1
+explanation = "Inserting at a known node only changes pointers; arrays must shift later elements."
+quote = "inserting or deleting at a known node is O(1)"
+
+[[questions]]
+id = "hash-worst"
+section = 2
+bloom = "understand_apply"
+question = "When do hash table operations degrade toward O(n)?"
+options = [
+  "When the keys are stored in sorted order",
+  "Whenever the table holds more than a thousand keys",
+  "When values are larger than the keys",
+  "With a poor hash function or too full a table",
+]
+answer = 3
+explanation = "Many collisions put many keys in the same bucket, which then must be searched."
+quote = "with a poor hash function or too full a table, operations degrade toward O(n)"
+
+[[questions]]
+id = "hash-order"
+section = 2
+bloom = "remember"
+question = "A hash table keeps its keys in sorted order."
+answer = false
+explanation = "Hashing scatters keys across buckets; a balanced tree keeps keys sorted."
+quote = "Hash tables don't keep keys in order"
+
+[[questions]]
+id = "stack-use"
+section = 3
+bloom = "analyze_evaluate"
+question = "Which feature is naturally built on a stack?"
+options = [
+  "Serving customers in the order they arrived",
+  "Breadth-first search over a graph",
+  "An editor's undo history",
+  "A printer working through its jobs",
+]
+answer = 2
+explanation = "Undo removes the most recent change first: last in, first out."
+quote = "as in undo history or a function call stack"
+
+[[questions]]
+id = "heap"
+section = 4
+bloom = "understand_apply"
+question = "Which data structure is the usual way to build a priority queue?"
+options = [
+  "A heap",
+  "A linked list",
+  "A hash table",
+  "A stack",
+]
+answer = 0
+explanation = "A heap reads the top in O(1) and inserts or removes it in O(log n)."
+quote = "which makes heaps the usual way to build a priority queue"
+
+[[questions]]
+id = "unbalanced"
+section = 4
+bloom = "understand_apply"
+question = "An unbalanced binary search tree can degrade into a list with O(n) lookups."
+answer = true
+explanation = "Inserting sorted keys into a plain BST makes one long path."
+quote = "an unbalanced one can degrade into a list with O(n) lookups"
+
+[[questions]]
+id = "adjacency"
+section = 5
+bloom = "analyze_evaluate"
+question = "A social graph has a billion users, each with a few hundred friends. How should it be stored?"
+options = [
+  "As an adjacency matrix, for O(1) edge checks",
+  "As a stack of all edges kept in insertion order",
+  "As one big sorted array holding every single user",
+  "As an adjacency list, since the graph is sparse",
+]
+answer = 3
+explanation = "A matrix would need a billion squared cells; an adjacency list stores only the edges that exist."
+quote = "an adjacency list, a list of neighbors for each node, which suits sparse graphs"

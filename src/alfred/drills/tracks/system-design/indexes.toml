@@ -1,0 +1,110 @@
+# Each question cites a section of indexes.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "without"
+section = 1
+bloom = "understand_apply"
+question = "What happens when you look a user up by email in a large table with no index on email?"
+options = [
+  "The database rejects the query until an index exists",
+  "It builds an index on the fly and keeps it for next time",
+  "It reads every row, getting slower as the table grows",
+  "It returns the first user it finds, whatever the email",
+]
+answer = 2
+explanation = "Without an index, the database scans the whole table."
+quote = "reads every row, which gets slower as the table grows"
+
+[[questions]]
+id = "range"
+section = 2
+bloom = "analyze_evaluate"
+question = "Which index can serve a query for orders between two dates?"
+options = [
+  "A B-tree index on the date",
+  "A hash index on the date",
+  "Either, they work the same way",
+  "Neither: range queries can't use an index",
+]
+answer = 0
+explanation = "B-trees keep values sorted, so they serve ranges and sorting; hash indexes only match exact values."
+quote = "because values are sorted it also serves range queries"
+
+[[questions]]
+id = "hash"
+section = 2
+bloom = "remember"
+question = "A hash index is fast for exact matches but can't serve range queries or sorting."
+answer = true
+explanation = "Hashing maps each value straight to its rows, losing the order needed for ranges."
+quote = "It is fast for exact matches but can't serve range queries or sorting"
+
+[[questions]]
+id = "composite"
+section = 3
+bloom = "analyze_evaluate"
+question = "With an index on (country, city), which query can't use it well?"
+options = [
+  "WHERE country = 'JP'",
+  "WHERE city = 'Osaka'",
+  "WHERE country = 'JP' AND city = 'Osaka'",
+  "WHERE country = 'JP' ORDER BY city",
+]
+answer = 1
+explanation = "The index sorts by country first, so it doesn't help a query that filters on city alone."
+quote = "but not on city alone"
+
+[[questions]]
+id = "order"
+section = 3
+bloom = "understand_apply"
+question = "How should you choose the column order of a composite index?"
+options = [
+  "Alphabetically by column name",
+  "It doesn't matter",
+  "Largest column first",
+  "By how queries filter",
+]
+answer = 3
+explanation = "The index is sorted by its first column, so that column should be the one queries filter on."
+quote = "Column order should follow how queries filter"
+
+[[questions]]
+id = "index-all"
+section = 4
+bloom = "understand_apply"
+question = "Indexing every column is a safe way to make a table fast."
+answer = false
+explanation = "Each index slows every write and uses storage; index the columns queries actually use."
+quote = "Index the columns that queries actually filter or sort by, not every column"
+
+[[questions]]
+id = "write-cost"
+section = 4
+bloom = "understand_apply"
+question = "Why do indexes slow writes?"
+options = [
+  "Each insert, update and delete must update every index",
+  "They lock the whole table every time a row is read",
+  "They force every single write into one big transaction",
+  "They store a full copy of the whole table for every row",
+]
+answer = 0
+explanation = "Every change to a row has to be reflected in each index on the table."
+quote = "Every insert, update and delete must also update each index on the table"
+
+[[questions]]
+id = "selective"
+section = 5
+bloom = "analyze_evaluate"
+question = "A query filters on a column holding only 'active' or 'inactive', and the index barely helps. Why?"
+options = [
+  "The query needs a hash index instead of a B-tree index",
+  "Indexes can't be built on columns that hold text values",
+  "The index isn't selective: each value matches many rows",
+  "EXPLAIN switched the index off for that particular query",
+]
+answer = 2
+explanation = "With only two values, each matches about half the table, so using the index saves little."
+quote = "such as one on a column with only two values"

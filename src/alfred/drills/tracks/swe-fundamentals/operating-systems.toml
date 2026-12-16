@@ -1,0 +1,110 @@
+# Each question cites a section of operating-systems.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "thread-memory"
+section = 1
+bloom = "understand_apply"
+question = "What do threads of the same process share?"
+options = [
+  "Nothing: each one has its own memory",
+  "Only open files, never memory",
+  "Only the CPU core they run on",
+  "The process's memory",
+]
+answer = 3
+explanation = "Shared memory makes communication cheap but makes shared data a source of bugs."
+quote = "threads of the same process share its memory"
+
+[[questions]]
+id = "isolation"
+section = 1
+bloom = "understand_apply"
+question = "One process can freely read another process's memory."
+answer = false
+explanation = "Each process has its own memory space; reading another's needs the operating system's help."
+quote = "one process can't read another's memory without the operating system's help"
+
+[[questions]]
+id = "too-many-threads"
+section = 2
+bloom = "analyze_evaluate"
+question = "A server runs far more busy threads than it has cores. What happens?"
+options = [
+  "Every thread runs at full speed in parallel",
+  "The extra threads are rejected by the OS",
+  "More time goes to switching between threads",
+  "The CPU adds more cores to keep up",
+]
+answer = 2
+explanation = "Each context switch costs time, and with many busy threads the switches add up."
+quote = "a system with far more busy threads than cores spends more time switching"
+
+[[questions]]
+id = "page-fault"
+section = 3
+bloom = "remember"
+question = "What happens on a page fault?"
+options = [
+  "The OS loads the missing page into memory",
+  "The process is killed for a bad address",
+  "The page is copied to another process",
+  "The CPU skips the instruction and moves on",
+]
+answer = 0
+explanation = "When a program touches a page that isn't in memory, it is loaded, which is slow."
+quote = "When a program touches a page that isn't in memory, a page fault loads it"
+
+[[questions]]
+id = "thrashing"
+section = 3
+bloom = "understand_apply"
+question = "What is thrashing?"
+options = [
+  "Memory that is never freed after use",
+  "Two threads that write the same variable",
+  "A process that never yields the CPU",
+  "Heavy paging that makes a system crawl",
+]
+answer = 3
+explanation = "When pages constantly move between memory and disk, the system spends its time paging."
+quote = "heavy paging, called thrashing, can make a system crawl"
+
+[[questions]]
+id = "stack-overflow"
+section = 4
+bloom = "analyze_evaluate"
+question = "A recursive function crashes on very deep inputs but works on small ones. What's the likely cause?"
+options = [
+  "The heap ran out of garbage to collect",
+  "The thread's stack overflowed",
+  "A page fault loaded the wrong page",
+  "The scheduler stopped the thread",
+]
+answer = 1
+explanation = "Each call adds a stack frame, and very deep recursion runs out of stack."
+quote = "Very deep recursion can overflow the stack"
+
+[[questions]]
+id = "heap"
+section = 4
+bloom = "understand_apply"
+question = "Memory that must outlive a single function call is allocated on the heap."
+answer = true
+explanation = "The stack is freed as functions return; the heap holds longer-lived allocations."
+quote = "The heap holds memory allocated at runtime that outlives a single function call"
+
+[[questions]]
+id = "event-loop"
+section = 5
+bloom = "understand_apply"
+question = "How does an event loop serve many connections with few threads?"
+options = [
+  "By blocking on each request until it has fully finished",
+  "By giving every connection its own separate process",
+  "With non-blocking I/O, handling each as it completes",
+  "By turning off context switching for the whole process",
+]
+answer = 2
+explanation = "One thread starts many operations and handles each when it finishes."
+quote = "lets one thread start many operations and handle each as it completes"

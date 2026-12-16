@@ -1,0 +1,110 @@
+# Each question cites a section of generalization.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "test-set"
+section = 1
+bloom = "understand_apply"
+question = "Why are models judged on a held-out test set?"
+options = [
+  "Test sets are smaller, so evaluating the model on them is much faster",
+  "Performance has to carry over to data the model hasn't seen",
+  "Training data can't be fed back through the same model a second time",
+  "Held-out data is always cleaner and better labeled than training data",
+]
+answer = 1
+explanation = "A model is useful only if it does well on new data, which training-set scores don't show."
+quote = "A model is useful only if it does well on data it hasn't seen"
+
+[[questions]]
+id = "overfit-sign"
+section = 2
+bloom = "analyze_evaluate"
+question = "Training error is 2% and validation error is 25%. What is happening?"
+options = [
+  "Underfitting: the model is far too simple for the task at hand",
+  "The learning rate is too low for the model to learn anything",
+  "Nothing unusual: a gap this size is expected for most models",
+  "Overfitting: the model learned the training data's noise",
+]
+answer = 3
+explanation = "A large gap between training and validation error is the main sign of overfitting."
+quote = "The gap between training and validation error is the main sign of overfitting"
+
+[[questions]]
+id = "underfit"
+section = 2
+bloom = "understand_apply"
+question = "An underfit model has low training error but high error on new data."
+answer = false
+explanation = "Underfitting means error is high on both training and new data; low training error with high new-data error is overfitting."
+quote = "so error is high on both training and new data"
+
+[[questions]]
+id = "bias"
+section = 3
+bloom = "remember"
+question = "Fitting a straight line to data that follows a curve is an example of what?"
+options = [
+  "Data leakage",
+  "High variance",
+  "High bias",
+  "Exploding gradients",
+]
+answer = 2
+explanation = "The model's assumptions are too simple for the pattern, which causes underfitting."
+quote = "such as fitting a straight line to a curve; high bias causes underfitting"
+
+[[questions]]
+id = "tradeoff"
+section = 3
+bloom = "understand_apply"
+question = "What usually happens when you make a model more flexible?"
+options = [
+  "Bias goes down and variance goes up",
+  "Bias and variance both go down together",
+  "Bias goes up and variance goes down",
+  "Neither changes, only the training time",
+]
+answer = 0
+explanation = "That trade is the bias-variance tradeoff."
+quote = "Making a model more flexible usually lowers bias and raises variance"
+
+[[questions]]
+id = "best-fix"
+section = 4
+bloom = "remember"
+question = "What is the most reliable fix for overfitting?"
+options = [
+  "A more flexible model",
+  "A higher learning rate",
+  "Training for longer",
+  "More training data",
+]
+answer = 3
+explanation = "More data gives the model less room to memorize noise. Longer training and more flexibility make overfitting worse."
+quote = "More training data is the most reliable fix for overfitting"
+
+[[questions]]
+id = "underfit-fix"
+section = 4
+bloom = "analyze_evaluate"
+question = "A model underfits. Which change helps?"
+options = [
+  "Stronger L2 regularization on the weights",
+  "A more flexible model or better features",
+  "Adding dropout to every layer of the model",
+  "Stopping training earlier than before",
+]
+answer = 1
+explanation = "Underfitting calls for the opposite of the overfitting fixes."
+quote = "Underfitting calls for the opposite: a more flexible model, better features or longer training"
+
+[[questions]]
+id = "kfold"
+section = 5
+bloom = "understand_apply"
+question = "K-fold cross-validation uses all the data for both training and validation, at the cost of training k times."
+answer = true
+explanation = "Each part is held out once, and the k results are averaged."
+quote = "It uses all the data for both training and validation, at the cost of training k times"

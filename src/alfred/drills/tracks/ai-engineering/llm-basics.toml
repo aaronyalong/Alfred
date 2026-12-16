@@ -1,0 +1,110 @@
+# Each question cites a section of llm-basics.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "letters"
+section = 1
+bloom = "understand_apply"
+question = "Why does a model sometimes miscount the letters in a word?"
+options = [
+  "Counting needs a temperature above zero",
+  "Its vocabulary has no single letters at all",
+  "It sees the word as one or two tokens, not letters",
+  "Words longer than ten letters are cut off",
+]
+answer = 2
+explanation = "The model works on tokens, so the individual letters of a word aren't directly visible to it."
+quote = "because it sees the word as one or two tokens rather than as letters"
+
+[[questions]]
+id = "token-size"
+section = 1
+bloom = "remember"
+question = "In English, roughly how many characters does a token average?"
+options = [
+  "About one",
+  "About four",
+  "About twenty",
+  "Exactly one word",
+]
+answer = 1
+explanation = "A token is often a common word or part of one, about four characters on average in English."
+quote = "in English a token averages roughly four characters"
+
+[[questions]]
+id = "generation"
+section = 2
+bloom = "understand_apply"
+question = "How does a language model generate a response?"
+options = [
+  "It retrieves the closest stored answer from training",
+  "It looks facts up first, then puts them in words",
+  "It drafts the full answer first, then edits it",
+  "One token at a time, from predicted probabilities",
+]
+answer = 3
+explanation = "At each step it computes probabilities for every token, picks one, appends it and repeats."
+quote = "It generates text one token at a time"
+
+[[questions]]
+id = "extraction-temperature"
+section = 3
+bloom = "analyze_evaluate"
+question = "You extract invoice totals into JSON and want the same output for the same input. Which temperature fits?"
+options = [
+  "A high one, for more varied output",
+  "Temperature has no effect on extraction",
+  "Around 0, for near-deterministic output",
+  "Whatever top-p is set to",
+]
+answer = 2
+explanation = "At temperature 0 the most likely token is nearly always chosen, so repeated runs give nearly the same output."
+quote = "At temperature 0 the model nearly always takes the most likely token, which makes output close to deterministic"
+
+[[questions]]
+id = "top-p"
+section = 3
+bloom = "understand_apply"
+question = "What does top-p sampling do?"
+options = [
+  "Samples only from the most likely tokens",
+  "Picks the single most likely token every time",
+  "Raises the probability of rare tokens",
+  "Limits the response to p tokens",
+]
+answer = 0
+explanation = "It keeps the smallest set of tokens whose probabilities add up to p and samples from those, cutting off the unlikely tail."
+quote = "picks only from the smallest set of tokens whose probabilities add up to p"
+
+[[questions]]
+id = "memory"
+section = 4
+bloom = "understand_apply"
+question = "A chat model remembers earlier messages between requests, so the application only needs to send the newest one."
+answer = false
+explanation = "Each request is independent; the application sends the whole conversation every time."
+quote = "A model has no memory between requests"
+
+[[questions]]
+id = "context-counts"
+section = 4
+bloom = "remember"
+question = "What counts toward the context window?"
+options = [
+  "Only the prompt that you write yourself",
+  "Only the documents attached to the prompt",
+  "Only the output the model generates",
+  "Everything sent in, plus the output",
+]
+answer = 3
+explanation = "The prompt, documents, conversation so far and the generated output all share the window."
+quote = "counting the prompt, any documents and the conversation so far, plus the output it generates"
+
+[[questions]]
+id = "why-hallucinate"
+section = 5
+bloom = "understand_apply"
+question = "Hallucinations happen because the model generates plausible text rather than looking facts up, unless it is given sources or tools."
+answer = true
+explanation = "Fluent text isn't the same as checked text; grounding and checks reduce the gap but don't close it."
+quote = "It happens because the model generates plausible text; it isn't looking facts up unless the application gives it sources or tools."

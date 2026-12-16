@@ -1,0 +1,125 @@
+# Each question cites a section of consistency.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "strong"
+section = 1
+bloom = "understand_apply"
+question = "What does strong consistency guarantee?"
+options = [
+  "Every later read sees a write once it succeeds",
+  "Copies agree again once writes stop for a while",
+  "Writes can never fail, even during a partition",
+  "Reads are fast because any copy can answer",
+]
+answer = 0
+explanation = "A strongly consistent system behaves as if there were one copy: a successful write is visible to every later read."
+quote = "once a write succeeds, every later read sees it"
+
+[[questions]]
+id = "eventual-read"
+section = 1
+bloom = "understand_apply"
+question = "In an eventually consistent store, what can a read return just after a write?"
+options = [
+  "Only the new value",
+  "An error",
+  "An old value",
+  "Nothing until all copies agree",
+]
+answer = 2
+explanation = "Copies may disagree for a while, so a read can reach one that hasn't received the write yet."
+quote = "Reads can return old values in the meantime."
+
+[[questions]]
+id = "cap-choice"
+section = 2
+bloom = "understand_apply"
+question = "According to CAP, what must a system choose between during a network partition?"
+options = [
+  "Latency and throughput",
+  "Consistency and availability",
+  "Reads and writes",
+  "Replication and sharding of the data",
+]
+answer = 1
+explanation = "During a partition it either refuses some requests or answers with possibly stale data."
+quote = "the system must choose between consistency and availability"
+
+[[questions]]
+id = "cap-always"
+section = 2
+bloom = "understand_apply"
+question = "The CAP theorem means a system must give up consistency or availability all the time, even when the network is healthy."
+answer = false
+explanation = "CAP only applies during a partition; otherwise a system can have both."
+quote = "CAP says nothing about normal operation, when a system can have both."
+
+[[questions]]
+id = "pacelc"
+section = 3
+bloom = "analyze_evaluate"
+question = "What does PACELC add to CAP?"
+options = [
+  "Proof that consistency is free when the network is fine",
+  "A proof that enough replicas prevent partitions",
+  "A rule that availability always beats consistency",
+  "A latency-versus-consistency choice with no partition",
+]
+answer = 3
+explanation = "Even on a healthy network, strong consistency means waiting for other nodes, which costs latency."
+quote = "even when the network is fine, choose between latency and consistency"
+
+[[questions]]
+id = "per-request"
+section = 3
+bloom = "understand_apply"
+question = "Why do many systems let each request choose its consistency level?"
+options = [
+  "Choosing per request prevents partitions",
+  "Strong consistency can't be offered otherwise",
+  "Only requests that need fresh data pay for it",
+  "The CAP theorem requires it of every system",
+]
+answer = 2
+explanation = "Strong consistency costs latency, so requests that can accept older data skip that cost."
+quote = "so a request that needs fresh data pays for it and others don't"
+
+[[questions]]
+id = "quorum"
+section = 4
+bloom = "analyze_evaluate"
+question = "A leaderless store keeps N = 3 copies. Which settings guarantee that every read sees the latest write?"
+options = [
+  "W = 2, R = 2",
+  "W = 1, R = 1",
+  "W = 1, R = 2",
+  "W = 2, R = 1",
+]
+answer = 0
+explanation = "W + R must be greater than N: 2 + 2 = 4 > 3, while the others add up to 3 or less."
+quote = "If W + R is greater than N, every read overlaps at least one copy that has the latest write."
+
+[[questions]]
+id = "quorum-tolerance"
+section = 4
+bloom = "understand_apply"
+question = "With N = 3, choosing W = 2 and R = 2 tolerates one slow or failed copy on both reads and writes."
+answer = true
+explanation = "Two of three copies are enough for each read and write, so one can be missing."
+quote = "it tolerates one slow or failed copy on both reads and writes"
+
+[[questions]]
+id = "needs-strong"
+section = 5
+bloom = "analyze_evaluate"
+question = "Which of these most needs strong consistency?"
+options = [
+  "A post's like count",
+  "A video's view counter",
+  "A list of recommended articles",
+  "Usernames, which must be unique",
+]
+answer = 3
+explanation = "Two people could claim the same name if the check reads a stale value; the others tolerate small delays."
+quote = "a unique username needs strong consistency"

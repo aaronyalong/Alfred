@@ -1,0 +1,110 @@
+# Each question cites a section of concurrency.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "io-bound"
+section = 1
+bloom = "analyze_evaluate"
+question = "A service spends most of its time waiting on network calls. What speeds it up most?"
+options = [
+  "Rewriting it in a compiled language",
+  "A faster CPU with more cores",
+  "Concurrency: overlap the waiting",
+  "Removing all I/O from the service",
+]
+answer = 2
+explanation = "I/O-bound work benefits from concurrency; CPU-bound work needs parallelism."
+quote = "I/O-bound work, which mostly waits on networks or disks, benefits from concurrency"
+
+[[questions]]
+id = "single-core"
+section = 1
+bloom = "understand_apply"
+question = "A single-core machine can run tasks concurrently but not in parallel."
+answer = true
+explanation = "Tasks can take turns on one core, but only multiple cores run them at the same moment."
+quote = "A single-core machine can be concurrent but not parallel"
+
+[[questions]]
+id = "lost-update"
+section = 2
+bloom = "understand_apply"
+question = "Two threads increment a shared counter at the same time, and one increment disappears. Why?"
+options = [
+  "Both read the same value before either wrote",
+  "The counter overflowed past its maximum value",
+  "One of the two threads was never scheduled at all",
+  "The CPU cache was flushed between the two writes",
+]
+answer = 0
+explanation = "Read, add and write are separate steps, and they interleaved."
+quote = "if two threads read the same value before either writes, one increment is lost"
+
+[[questions]]
+id = "hard-to-reproduce"
+section = 2
+bloom = "understand_apply"
+question = "Why are race conditions hard to reproduce?"
+options = [
+  "They only appear in compiled languages",
+  "They only happen on single-core machines",
+  "Debuggers make them happen every time",
+  "They depend on the timing of threads",
+]
+answer = 3
+explanation = "The bug appears only when threads interleave in a particular way."
+quote = "they depend on timing"
+
+[[questions]]
+id = "atomic"
+section = 3
+bloom = "remember"
+question = "What can replace a lock for a single simple update like incrementing a counter?"
+options = [
+  "A second worker thread",
+  "An atomic operation",
+  "A larger thread stack",
+  "A forced page fault",
+]
+answer = 1
+explanation = "Atomic operations make a simple update indivisible without a lock."
+quote = "Atomic operations, such as an atomic increment, avoid a lock for single simple updates"
+
+[[questions]]
+id = "deadlock-fix"
+section = 4
+bloom = "analyze_evaluate"
+question = "Thread A holds lock 1 and waits for lock 2; thread B holds lock 2 and waits for lock 1. What prevents this?"
+options = [
+  "Use more threads so that one of them gets through",
+  "Give each of the threads a higher priority",
+  "Always acquire locks in the same global order",
+  "Move the locks into the heap instead of the stack",
+]
+answer = 2
+explanation = "If every thread takes lock 1 before lock 2, the cycle of waiting can't form."
+quote = "always acquire locks in the same global order"
+
+[[questions]]
+id = "short-sections"
+section = 3
+bloom = "understand_apply"
+question = "Critical sections should be kept long, so threads take locks less often."
+answer = false
+explanation = "Threads wait on each other while a lock is held, so critical sections should be short."
+quote = "critical sections should be short"
+
+[[questions]]
+id = "async-cpu"
+section = 5
+bloom = "analyze_evaluate"
+question = "In an asyncio server, one handler resizes large images, and every request slows down. Why?"
+options = [
+  "Its CPU work blocks the single event loop",
+  "Async code can't open files from inside a handler",
+  "Each image opens a brand-new TCP connection",
+  "The event loop ran out of virtual memory pages",
+]
+answer = 0
+explanation = "The loop runs on one thread, so CPU-heavy work stops every other task; move it to a thread or process."
+quote = "one task doing slow CPU work blocks every other task on the loop"

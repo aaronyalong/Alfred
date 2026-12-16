@@ -1,0 +1,110 @@
+# Each question cites a section of safety.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "llm-specific"
+section = 1
+bloom = "understand_apply"
+question = "Which failure is specific to LLM applications rather than ordinary software?"
+options = [
+  "Running out of memory under very heavy load",
+  "A slow database query on a large table",
+  "Obeying orders hidden in content it reads",
+  "A network timeout between two services",
+]
+answer = 2
+explanation = "Following instructions planted in its input is a failure that only a model reading text can have."
+quote = "follow instructions hidden in content it reads"
+
+[[questions]]
+id = "output-check"
+section = 2
+bloom = "understand_apply"
+question = "What is an output check?"
+options = [
+  "A check on output before it's shown or used",
+  "A hard limit on how many tokens the output has",
+  "A log of every request sent to the model",
+  "A review of prompts before they are sent",
+]
+answer = 0
+explanation = "It inspects what the model produced, such as its structure or claims, before a person sees it or code acts on it."
+quote = "Output checks look at what the model produced before anyone sees it or before it is acted on"
+
+[[questions]]
+id = "classifier"
+section = 2
+bloom = "analyze_evaluate"
+question = "When is a classifier model better than a check in code?"
+options = [
+  "When the rule can be written as a regular expression",
+  "When the output is a JSON schema",
+  "When latency must be as low as possible",
+  "When it must catch what simple rules can't",
+]
+answer = 3
+explanation = "Code is cheaper and predictable when a rule exists; a classifier is for judgments no rule captures."
+quote = "a classifier catches what rules can't, at the cost of latency and its own errors"
+
+[[questions]]
+id = "least-privilege"
+section = 3
+bloom = "analyze_evaluate"
+question = "How do you make sure an injected instruction can't make a support bot reveal another customer's data?"
+options = [
+  "Tell the model never to reveal other customers' data",
+  "Let its tools read only this customer's orders",
+  "Use a larger, safer model",
+  "Lower the temperature",
+]
+answer = 1
+explanation = "If the data isn't reachable, no wording of an injection can expose it; a prompt rule can be talked around."
+quote = "If a support bot can only read the current customer's orders, an injected instruction can't make it reveal another customer's data"
+
+[[questions]]
+id = "credentials"
+section = 3
+bloom = "understand_apply"
+question = "API keys the model's tools need should be put in the prompt, so the model can pass them along."
+answer = false
+explanation = "Anything in the prompt can leak into the output; the application holds credentials and makes the calls."
+quote = "Credentials should stay in the application, never in the prompt"
+
+[[questions]]
+id = "permissions"
+section = 3
+bloom = "understand_apply"
+question = "Whose permissions should tool calls run with?"
+options = [
+  "The model provider's",
+  "A broad service account's",
+  "The user's",
+  "An administrator's",
+]
+answer = 2
+explanation = "Running as the user means the model can never do more than the user could."
+quote = "tool calls should run with the user's permissions, not with broad service-level access"
+
+[[questions]]
+id = "confirmation"
+section = 4
+bloom = "analyze_evaluate"
+question = "An agent is about to issue a refund. What should the confirmation step show the person?"
+options = [
+  "Exactly what will happen: amount and account",
+  "The model's own summary of what it plans",
+  "Nothing: confirming slows the user down",
+  "The full prompt that was sent to the model",
+]
+answer = 0
+explanation = "A summary can be wrong or manipulated; the person should confirm the actual action."
+quote = "The confirmation should show what will actually happen, not just the model's summary of it."
+
+[[questions]]
+id = "monitoring"
+section = 5
+bloom = "understand_apply"
+question = "Logging inputs, outputs and tool calls makes it possible to add real failures to the eval set."
+answer = true
+explanation = "Logs show what actually went wrong in use, which is the best material for new eval cases."
+quote = "add new failure cases to the eval set"

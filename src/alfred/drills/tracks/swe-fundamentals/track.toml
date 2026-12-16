@@ -1,0 +1,7 @@
+# Computer science basics that coding and backend interviews assume. Topics are listed in the
+# order they appear in the app.
+name = "SWE fundamentals"
+topics = [
+  "complexity", "data-structures", "algorithms", "operating-systems", "concurrency", "networking",
+  "transactions",
+]

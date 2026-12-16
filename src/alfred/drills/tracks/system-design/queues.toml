@@ -1,0 +1,125 @@
+# Each question cites a section of queues.md (1 = the first "## " heading) and quotes it
+# exactly. `answer` is an option index (from 0), or true/false when there are no options.
+
+[[questions]]
+id = "bursts"
+section = 1
+bloom = "understand_apply"
+question = "Traffic jumps to ten times normal for a few minutes. How does a queue between the web servers and the workers help?"
+options = [
+  "The burst waits instead of swamping consumers",
+  "Producers are blocked until the spike passes",
+  "Messages beyond capacity are quietly dropped",
+  "Consumers speed up automatically under load",
+]
+answer = 0
+explanation = "The extra messages wait in the queue and are worked off at the rate consumers can manage."
+quote = "a burst of traffic waits in the queue instead of overwhelming the consumers"
+
+[[questions]]
+id = "at-least-once"
+section = 2
+bloom = "understand_apply"
+question = "What is the trade-off of at-least-once delivery?"
+options = [
+  "Messages can be lost",
+  "Messages arrive out of order",
+  "A message can be processed twice",
+  "Consumers must acknowledge twice",
+]
+answer = 2
+explanation = "A message is redelivered until acknowledged, so a consumer that fails after doing the work but before acknowledging sees it again."
+quote = "so nothing is lost, but a message can be processed twice"
+
+[[questions]]
+id = "double-charge"
+section = 2
+bloom = "analyze_evaluate"
+question = "A payment consumer reads from an at-least-once queue. How do you avoid charging a customer twice?"
+options = [
+  "Switch the queue to at-most-once delivery",
+  "Skip message IDs that were already processed",
+  "Add more consumers so each sees fewer messages",
+  "Retry each message until it is acknowledged",
+]
+answer = 1
+explanation = "An idempotent consumer makes a second delivery harmless; at-most-once would instead risk losing payments."
+quote = "consumers that are idempotent, so processing a message twice has the same effect as processing it once"
+
+[[questions]]
+id = "exactly-once"
+section = 2
+bloom = "understand_apply"
+question = "Exactly-once delivery across a network is easy to get, so idempotent consumers are rarely needed."
+answer = false
+explanation = "Exactly-once is very hard in general, which is why systems rely on at-least-once plus idempotent consumers."
+quote = "Exactly-once delivery across a network is very hard in general."
+
+[[questions]]
+id = "safe-repeat"
+section = 3
+bloom = "understand_apply"
+question = "Which of these operations is naturally safe to repeat?"
+options = [
+  "Adding 10 to a balance",
+  "Sending an email",
+  "Appending a new row to an audit log",
+  "Setting a status to shipped",
+]
+answer = 3
+explanation = "Setting a value twice leaves the same result; adding, appending or sending twice does not."
+quote = "setting a value instead of adding to it"
+
+[[questions]]
+id = "kafka-order"
+section = 4
+bloom = "analyze_evaluate"
+question = "Events for each bank account must be processed in order, using Kafka. What do you do?"
+options = [
+  "Run one consumer for the entire system",
+  "Sort every message by timestamp on read",
+  "Key each event by its account ID",
+  "Send late events to a dead-letter queue",
+]
+answer = 2
+explanation = "Kafka keeps order within a partition, and the same key always goes to the same partition."
+quote = "are sent with the same key to the same partition"
+
+[[questions]]
+id = "dead-letter"
+section = 5
+bloom = "understand_apply"
+question = "What is a dead-letter queue for?"
+options = [
+  "Messages that keep failing after retries",
+  "Messages that were processed twice",
+  "Messages sent by producers that crashed",
+  "Every message older than a day",
+]
+answer = 0
+explanation = "After a set number of attempts, a failing message is moved aside so it can't block the rest."
+quote = "After a set number of attempts it is moved to a dead-letter queue"
+
+[[questions]]
+id = "growing-queue"
+section = 5
+bloom = "remember"
+question = "A queue that keeps growing means consumers can't keep up with producers."
+answer = true
+explanation = "Messages arrive faster than they are processed; add consumers, speed them up, or slow producers."
+quote = "A queue that keeps growing means consumers can't keep up"
+
+[[questions]]
+id = "too-slow"
+section = 5
+bloom = "analyze_evaluate"
+question = "Consumers handle 800 messages a second on average and producers send 1,000. What does a bigger queue fix?"
+options = [
+  "Duplicate deliveries from the producers",
+  "Everything: the queue absorbs the difference",
+  "Message order, because there is more room",
+  "Nothing lasting: the backlog keeps growing",
+]
+answer = 3
+explanation = "A queue smooths bursts, but a steady shortfall of 200 a second grows without limit."
+quote = "it can't fix a consumer that is too slow on average"
