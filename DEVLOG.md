@@ -43,11 +43,24 @@ again.
 - A reply is a short chat turn at low effort. The newest message is the cache
   breakpoint, so each turn rereads the earlier ones cheaply once the prefix is long
   enough to cache.
-- The estimate is about 2¢ per interview (around 20 replies and one scorecard), shown
-  on the track page.
-- **Not measured yet:** no real interview has been run. Whether Haiku interviews well
-  enough (asking instead of telling, probing vague answers, keeping its brief secret)
-  is the open question. If it doesn't, Sonnet is the next thing to try.
+- The track page says "under 1¢ an interview", from the measured runs below.
+
+**Measured on two real interviews** (URL shortener, 15–16 answers each):
+- Cost: $0.0038 and $0.0050 an interview, scorecard included. Replies take 2–4 s; the
+  scorecard about 11 s.
+- Haiku is good enough. It asks instead of telling, never revealed its brief, probes
+  the weak spots (deleting a cached link, a viral link, codes from many servers) and
+  takes "Move on" mid-question well. Every scorecard strength quoted the candidate
+  exactly, and the gaps it named were the real ones.
+- The first run showed four faults: it called correct storage math wrong (and the
+  scorer repeated that), re-asked who can create links, ignored "Shall we do some
+  numbers?" and praised answers. The prompt now says to check a number before calling
+  it wrong, not to re-ask, to move on when the candidate asks in words, and (for the
+  scorer) that the interviewer can be wrong.
+- In the second run the math check, the re-ask and moving on in words were fixed. Left
+  over: an occasional "Good," and sometimes two questions in one message; one scorecard
+  tip asked for something the candidate had already asked (do links expire). Small
+  enough to leave for the hand-scored eval.
 
 **Not built yet:** the roadmap's eval against hand-scored transcripts, which needs real
 transcripts first.

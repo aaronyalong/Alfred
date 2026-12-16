@@ -199,7 +199,7 @@ test("a track with interview problems offers mock interviews, and lists past one
   renderTrack();
 
   expect(await screen.findByRole("heading", { name: "Mock interview" })).toBeInTheDocument();
-  expect(screen.getByText(/about 2¢ an interview/)).toBeInTheDocument();
+  expect(screen.getByText(/under 1¢ an interview/)).toBeInTheDocument();
   expect(screen.getByText("Strong answer · 12 answers")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Scorecard" })).toHaveAttribute("href", "/mock/m0");
 

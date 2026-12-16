@@ -15,7 +15,7 @@ export const STAGES: { id: Stage; label: string; phrase: string }[] = [
 ];
 
 /** What one interview costs on Haiku: about 20 short replies and a scorecard. */
-export const MOCK_COST = "about 2¢";
+export const MOCK_COST = "under 1¢";
 
 export const STAGE_RATING_LABELS: Record<StageRating, string> = {
   strong: "Strong",
