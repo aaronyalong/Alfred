@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
+import { isBusy } from "../mock";
 import type { Given, ImportIn, SetDetail, SetIn, SpaceDetail, SpaceKind } from "./client";
 
 const POLL_MS = 2000;
@@ -14,6 +15,7 @@ const keys = {
   pages: (id: string) => ["documents", id, "pages"] as const,
   set: (id: string) => ["sets", id] as const,
   response: (id: string) => ["responses", id] as const,
+  mock: (id: string) => ["mock-interviews", id] as const,
 };
 
 export function isWorking(space: SpaceDetail): boolean {
@@ -227,5 +229,67 @@ export function useFlagQuestion(setId: string) {
             items: set.items.map((q) => (q.id === questionId ? { ...q, flagged } : q)),
           },
       ),
+  });
+}
+
+// --- Mock interviews -------------------------------------------------------------------------
+
+export function useMockInterview(id: string) {
+  return useQuery({
+    queryKey: keys.mock(id),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/mock-interviews/{interview_id}", {
+          params: { path: { interview_id: id } },
+        }),
+      ),
+    refetchInterval: (query) => (query.state.data && isBusy(query.state.data) ? POLL_MS : false),
+  });
+}
+
+export function useStartMock(spaceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (problemId: string) =>
+      unwrap(
+        await api.POST("/api/spaces/{space_id}/mock-interviews", {
+          params: { path: { space_id: spaceId } },
+          body: { problem_id: problemId },
+        }),
+      ),
+    onSuccess: (interview) => {
+      client.setQueryData(keys.mock(interview.id), interview);
+      return client.invalidateQueries({ queryKey: keys.space(spaceId) });
+    },
+  });
+}
+
+type MockAction = { kind: "say"; text: string; moveOn: boolean } | { kind: "retry" | "finish" };
+
+/** Everything the candidate can do in an interview. Each answers with the updated interview,
+ * which then polls until the interviewer is done. */
+export function useMockAction(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (action: MockAction) => {
+      const path = { params: { path: { interview_id: id } } };
+      switch (action.kind) {
+        case "say":
+          return unwrap(
+            await api.POST("/api/mock-interviews/{interview_id}/turns", {
+              ...path,
+              body: { text: action.text, move_on: action.moveOn },
+            }),
+          );
+        case "retry":
+          return unwrap(await api.POST("/api/mock-interviews/{interview_id}/retry", path));
+        case "finish":
+          return unwrap(await api.POST("/api/mock-interviews/{interview_id}/finish", path));
+      }
+    },
+    onSuccess: (interview) => {
+      client.setQueryData(keys.mock(id), interview);
+      return client.invalidateQueries({ queryKey: keys.space(interview.space_id) });
+    },
   });
 }

@@ -6,6 +6,7 @@ import { CoursePage } from "./pages/CoursePage";
 import { CoursesPage } from "./pages/CoursesPage";
 import { DrillsPage } from "./pages/DrillsPage";
 import { NewSetPage } from "./pages/NewSetPage";
+import { MockInterviewPage } from "./pages/MockInterviewPage";
 import { SetPage } from "./pages/SetPage";
 import { TrackPage } from "./pages/TrackPage";
 
@@ -48,6 +49,7 @@ export function App() {
           <Route path="/drills/:trackId" element={<TrackPage />} />
           <Route path="/about-you" element={<AboutYouPage />} />
           <Route path="/sets/:setId" element={<SetPage />} />
+          <Route path="/mock/:interviewId" element={<MockInterviewPage />} />
           <Route path="*" element={<p className="muted">This page doesn't exist.</p>} />
         </Routes>
       </main>

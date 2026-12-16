@@ -63,6 +63,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/spaces/{space_id}/mock-interviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Mock
+         * @description Starts a mock interview: the interviewer's opening comes from the problem, so it is
+         *     ready at once and waits for the candidate.
+         */
+        post: operations["start_mock_api_spaces__space_id__mock_interviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mock-interviews/{interview_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mock */
+        get: operations["get_mock_api_mock_interviews__interview_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mock-interviews/{interview_id}/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Mock
+         * @description Adds the candidate's message and queues the interviewer's reply. Poll the interview.
+         */
+        post: operations["answer_mock_api_mock_interviews__interview_id__turns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mock-interviews/{interview_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Mock
+         * @description Asks for the interviewer's reply again, after it failed.
+         */
+        post: operations["retry_mock_api_mock_interviews__interview_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mock-interviews/{interview_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Mock
+         * @description Ends the interview where it is and queues the scorecard.
+         */
+        post: operations["finish_mock_api_mock_interviews__interview_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/spaces/{space_id}/documents": {
         parameters: {
             query?: never;
@@ -470,6 +568,91 @@ export interface components {
              */
             count: number;
         };
+        /** MockDetail */
+        MockDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Problem Id */
+            problem_id: string;
+            /** Title */
+            title: string;
+            status: components["schemas"]["MockStatus"];
+            stage: components["schemas"]["Stage"];
+            /** Answers */
+            answers: number;
+            overall: components["schemas"]["Rating"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Space Name */
+            space_name: string;
+            /** Error */
+            error: string | null;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Turns */
+            turns: components["schemas"]["MockTurnOut"][];
+            scorecard: components["schemas"]["Scorecard"] | null;
+        };
+        /** MockIn */
+        MockIn: {
+            /** Problem Id */
+            problem_id: string;
+        };
+        /**
+         * MockStatus
+         * @enum {string}
+         */
+        MockStatus: "waiting" | "thinking" | "scoring" | "done";
+        /** MockSummary */
+        MockSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Problem Id */
+            problem_id: string;
+            /** Title */
+            title: string;
+            status: components["schemas"]["MockStatus"];
+            stage: components["schemas"]["Stage"];
+            /** Answers */
+            answers: number;
+            overall: components["schemas"]["Rating"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** MockTurnIn */
+        MockTurnIn: {
+            /** Text */
+            text: string;
+            /**
+             * Move On
+             * @default false
+             */
+            move_on: boolean;
+        };
+        /** MockTurnOut */
+        MockTurnOut: {
+            role: components["schemas"]["Role"];
+            stage: components["schemas"]["Stage"];
+            /** Text */
+            text: string;
+        };
         /** MultipleChoiceOut */
         MultipleChoiceOut: {
             /**
@@ -506,6 +689,25 @@ export interface components {
             /** Issues */
             issues: string[];
         };
+        /** Point */
+        Point: {
+            /** Text */
+            text: string;
+            /** Quote */
+            quote: string;
+        };
+        /**
+         * ProblemOut
+         * @description A mock interview problem. Its brief is for the interviewer only and never sent.
+         */
+        ProblemOut: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Prompt */
+            prompt: string;
+        };
         /**
          * Rating
          * @enum {string}
@@ -540,12 +742,32 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * Role
+         * @enum {string}
+         */
+        Role: "interviewer" | "candidate";
         /** Score */
         Score: {
             /** Correct */
             correct: number;
             /** Total */
             total: number;
+        };
+        /** Scorecard */
+        Scorecard: {
+            overall: components["schemas"]["Rating"];
+            /** Summary */
+            summary: string;
+            /** Stages */
+            stages: components["schemas"]["StageScore"][];
+            /** Focus Next */
+            focus_next: string[];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
         };
         /** SetDetail */
         SetDetail: {
@@ -681,6 +903,10 @@ export interface components {
             sets: components["schemas"]["SetSummary"][];
             /** Imports */
             imports: components["schemas"]["ImportOut"][];
+            /** Problems */
+            problems: components["schemas"]["ProblemOut"][];
+            /** Mock Interviews */
+            mock_interviews: components["schemas"]["MockSummary"][];
         };
         /** SpaceIn */
         SpaceIn: {
@@ -714,6 +940,26 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * Stage
+         * @description The stages of a design interview, in order. An interview only ever moves forward.
+         * @enum {string}
+         */
+        Stage: "requirements" | "estimates" | "api" | "data_model" | "high_level" | "deep_dives" | "tradeoffs";
+        /**
+         * StageRating
+         * @enum {string}
+         */
+        StageRating: "strong" | "solid" | "needs_work" | "not_reached";
+        /** StageScore */
+        StageScore: {
+            stage: components["schemas"]["Stage"];
+            rating: components["schemas"]["StageRating"];
+            /** Went Well */
+            went_well: components["schemas"]["Point"][];
+            /** To Improve */
+            to_improve: string[];
         };
         /** TrueFalseOut */
         TrueFalseOut: {
@@ -902,6 +1148,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_mock_api_spaces__space_id__mock_interviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MockIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mock_api_mock_interviews__interview_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_mock_api_mock_interviews__interview_id__turns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MockTurnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_mock_api_mock_interviews__interview_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_mock_api_mock_interviews__interview_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockDetail"];
+                };
             };
             /** @description Validation Error */
             422: {

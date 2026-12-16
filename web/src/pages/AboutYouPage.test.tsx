@@ -15,6 +15,8 @@ const space: SpaceDetail = {
   name: "About you",
   sets: [],
   imports: [],
+  problems: [],
+  mock_interviews: [],
   documents: [],
 };
 

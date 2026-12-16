@@ -4,6 +4,56 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-16: Mock design interviews
+
+Slice 3 of Phase 7. A mock interview is a chat with Alfred as the interviewer through seven
+stages: requirements, estimates, API, data model, high-level design, deep dives and
+trade-offs. A scorecard comes at the end.
+
+**Problems are written ahead of time,** like the banks: `interviews.toml` in a track
+folder.
+- System design has four: a URL shortener, a news feed, a chat service and file sharing.
+- AI engineering has four AI system designs: an assistant over company documents, a
+  support agent with refunds, an LLM gateway and an evaluation pipeline.
+- Each has a prompt the candidate sees and a brief only the interviewer and the scorer
+  see. The brief holds the facts to give when asked (scale, scope) and what a strong
+  answer covers, with the back-of-envelope numbers worked out.
+- An interview stores the problem as it was when it started, so editing the file
+  doesn't change one under way.
+
+**The model runs the conversation; code keeps its shape:**
+- A reply can stay in its stage or move to the next. A skip or a step back is clamped.
+- After 5 answers in one stage, the interviewer is told to move on.
+- The candidate can press "Move on". Moving on from trade-offs ends the interview, and so
+  does a 30-answer limit.
+- Only at the last stage can the interviewer end it.
+- The opening message is the problem itself, so starting costs nothing and needs no wait.
+
+**The scorecard is checked like the questions are:**
+- Every strength must quote the candidate's own words. A quote that isn't in what they
+  wrote drops the point, and the scorecard says so.
+- A stage the candidate never answered in is "not reached", whatever the model says.
+
+**Turns are worker jobs,** like everything else, and the page polls. If a reply fails,
+the error is shown with "Try again". If scoring fails, "End and get feedback" works
+again.
+
+**Model and cost:** both the replies and the scorecard run on Haiku 5.5
+(`ALFRED_MOCK_MODEL`).
+- A reply is a short chat turn at low effort. The newest message is the cache
+  breakpoint, so each turn rereads the earlier ones cheaply once the prefix is long
+  enough to cache.
+- The estimate is about 2¢ per interview (around 20 replies and one scorecard), shown
+  on the track page.
+- **Not measured yet:** no real interview has been run. Whether Haiku interviews well
+  enough (asking instead of telling, probing vague answers, keeping its brief secret)
+  is the open question. If it doesn't, Sonnet is the next thing to try.
+
+**Not built yet:** the roadmap's eval against hand-scored transcripts, which needs real
+transcripts first.
+
+---
+
 ## 2026-12-16: Mixed sets: what you missed comes back
 
 A track's topics used to be practiced one at a time. A mixed set takes 10 questions from

@@ -29,6 +29,9 @@ from alfred.db.models import (
     ImportRecord,
     ImportStatus,
     JobKind,
+    MockInterview,
+    MockStatus,
+    MockTurn,
     PracticeSet,
     QuestionRecord,
     ResponseRecord,
@@ -40,6 +43,8 @@ from alfred.imports import Fetcher, FetchError, read_github, read_website
 from alfred.ingest import Document, Engine, IngestError, ingest
 from alfred.ingest.vision import VisionReader
 from alfred.llm import Usage, default_cache
+from alfred.mock import Problem, Role, Turn
+from alfred.mock.interviewer import MockInterviewer
 from alfred.questions import AnyQuestion, InterviewQuestion, TopicMap
 from alfred.questions.generate import TRUE_FALSE_SHARE, GenerationError, Generator
 from alfred.questions.interview import Interviewer
@@ -90,6 +95,7 @@ class Worker:
     make_fetcher: Callable[[], Fetcher] = Fetcher
     make_interviewer: Callable[[], Interviewer] = Interviewer
     make_grader: Callable[[], Interviewer] = _grader
+    make_mock: Callable[[], MockInterviewer] = MockInterviewer
 
     def run_forever(self, *, poll_seconds: float = 2.0) -> None:
         # On `docker stop`, exit like on Ctrl-C, so the job in progress is put back.
@@ -112,6 +118,8 @@ class Worker:
             JobKind.GENERATE_SET: (self._generate_set, self._fail_set),
             JobKind.IMPORT_SOURCES: (self._import_sources, self._fail_import),
             JobKind.GIVE_FEEDBACK: (self._give_feedback, self._fail_feedback),
+            JobKind.MOCK_REPLY: (self._mock_reply, self._fail_mock),
+            JobKind.MOCK_SCORE: (self._mock_score, self._fail_mock),
         }[kind]
         error = None
         try:
@@ -342,6 +350,69 @@ class Worker:
             if record := session.get(ResponseRecord, response_id):
                 record.status, record.error = FeedbackStatus.FAILED, error
 
+    # --- Mock interviews ----------------------------------------------------------------------
+
+    def _mock_reply(self, interview_id: uuid.UUID) -> None:
+        with self.sessions.begin() as session:
+            record = session.get(MockInterview, interview_id)
+            if record is None or record.status is not MockStatus.THINKING:
+                return
+            problem, turns = Problem.model_validate(record.problem), _turns(record)
+            move_on = record.turns[-1].move_on
+
+        interviewer = self.make_mock()
+        try:
+            reply = interviewer.reply(problem, turns, move_on=move_on)
+        except GenerationError as e:
+            raise JobFailed(str(e)) from e
+
+        with self.sessions.begin() as session:
+            record = session.get(MockInterview, interview_id)
+            if record is None:
+                return
+            record.turns.append(
+                MockTurn(
+                    position=len(record.turns),
+                    role=Role.INTERVIEWER,
+                    stage=reply.stage,
+                    text=reply.message,
+                )
+            )
+            record.stage = reply.stage
+            record.cost_usd = _add_cost(record.cost_usd, interviewer.usage)
+            record.error = None
+            if reply.done:
+                record.status = MockStatus.SCORING
+                jobs.enqueue(session, JobKind.MOCK_SCORE, record.id)
+            else:
+                record.status = MockStatus.WAITING
+
+    def _mock_score(self, interview_id: uuid.UUID) -> None:
+        with self.sessions.begin() as session:
+            record = session.get(MockInterview, interview_id)
+            if record is None or record.status is not MockStatus.SCORING:
+                return
+            problem, turns = Problem.model_validate(record.problem), _turns(record)
+
+        scorer = self.make_mock()
+        try:
+            scorecard = scorer.score(problem, turns)
+        except GenerationError as e:
+            raise JobFailed(str(e)) from e
+
+        with self.sessions.begin() as session:
+            if record := session.get(MockInterview, interview_id):
+                record.scorecard = scorecard.model_dump(mode="json")
+                record.cost_usd = _add_cost(record.cost_usd, scorer.usage)
+                record.error = None
+                record.status = MockStatus.DONE
+
+    def _fail_mock(self, interview_id: uuid.UUID, error: str) -> None:
+        """Back to the candidate, with the error: they can try the reply or the ending again."""
+        with self.sessions.begin() as session:
+            if record := session.get(MockInterview, interview_id):
+                record.status, record.error = MockStatus.WAITING, error
+
 
 def _asked(session: Session, document_id: uuid.UUID) -> list[str]:
     """The questions that passed the checks on a document, in any set, newest first."""
@@ -357,6 +428,14 @@ def _asked(session: Session, document_id: uuid.UUID) -> list[str]:
         .limit(_ASKED_LIMIT)
     )
     return [question["question"] for question in data]
+
+
+def _turns(record: MockInterview) -> list[Turn]:
+    return [Turn(role=t.role, stage=t.stage, text=t.text) for t in record.turns]
+
+
+def _add_cost(total: float | None, usage: Usage) -> float | None:
+    return None if total is None or usage.cost_usd is None else total + usage.cost_usd
 
 
 def allocate(count: int, weights: list[int]) -> list[int]:

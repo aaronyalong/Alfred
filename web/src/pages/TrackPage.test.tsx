@@ -47,6 +47,8 @@ const track: SpaceDetail = {
   kind: "drills",
   name: "AI engineering",
   imports: [],
+  problems: [],
+  mock_interviews: [],
   documents: [notes("d1", "Retrieval-augmented generation"), notes("d2", "Evals")],
   sets: [
     { ...bank("b1", "d1", "Retrieval-augmented generation"), last_score: { correct: 7, total: 9 } },
@@ -62,6 +64,7 @@ function renderTrack() {
         <Routes>
           <Route path="/drills/:trackId" element={<TrackPage />} />
           <Route path="/sets/:setId" element={<p>Set page</p>} />
+          <Route path="/mock/:interviewId" element={<p>Mock page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -166,4 +169,50 @@ test("mixed sets are listed on their own, not under a topic or Claude", async ()
   expect(screen.getByText("Mixed set 1")).toBeInTheDocument();
   expect(screen.getByText(/None yet\. Choose New from Claude/)).toBeInTheDocument();
   expect(screen.queryByText(/set from Claude/)).not.toBeInTheDocument();
+});
+
+test("a track with interview problems offers mock interviews, and lists past ones", async () => {
+  const user = userEvent.setup();
+  let asked: unknown;
+  serve({
+    "GET /api/spaces/t1": () => ({
+      ...track,
+      problems: [{ id: "chat", title: "A chat service", prompt: "Let's design a chat service." }],
+      mock_interviews: [
+        {
+          id: "m0",
+          problem_id: "chat",
+          title: "A chat service",
+          status: "done",
+          stage: "deep_dives",
+          answers: 12,
+          overall: "strong",
+          created_at: created,
+        },
+      ],
+    }),
+    "POST /api/spaces/t1/mock-interviews": async (request) => {
+      asked = await request.json();
+      return { id: "m1" };
+    },
+  });
+  renderTrack();
+
+  expect(await screen.findByRole("heading", { name: "Mock interview" })).toBeInTheDocument();
+  expect(screen.getByText(/about 2¢ an interview/)).toBeInTheDocument();
+  expect(screen.getByText("Strong answer · 12 answers")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Scorecard" })).toHaveAttribute("href", "/mock/m0");
+
+  await user.click(screen.getByRole("button", { name: "Start" }));
+
+  expect(await screen.findByText("Mock page")).toBeInTheDocument();
+  expect(asked).toEqual({ problem_id: "chat" });
+});
+
+test("a track without problems shows no mock interviews", async () => {
+  serve({ "GET /api/spaces/t1": () => track });
+  renderTrack();
+
+  await screen.findByText("2 topics · 18 questions in the bank");
+  expect(screen.queryByRole("heading", { name: "Mock interview" })).not.toBeInTheDocument();
 });

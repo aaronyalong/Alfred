@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { useCreateMix, useCreateSet, useSpace } from "../api/hooks";
+import type { MockSummary, ProblemOut } from "../api/client";
+import { useCreateMix, useCreateSet, useSpace, useStartMock } from "../api/hooks";
 import { AlfredSays } from "../components/Alfred";
 import { Preview } from "../components/Documents";
 import { SetList } from "../components/Sets";
@@ -17,6 +18,7 @@ import {
   topicRows,
   trackLine,
 } from "../drills";
+import { MOCK_COST, STAGES, describeMock } from "../mock";
 import { plural } from "../quiz";
 
 const SOURCE_KEY = "alfred.questionSource";
@@ -108,6 +110,14 @@ export function TrackPage() {
         {notes && <Preview document={notes} label="Notes" />}
       </section>
 
+      {track.data.problems.length > 0 && (
+        <MockSection
+          trackId={trackId}
+          problems={track.data.problems}
+          interviews={track.data.mock_interviews}
+        />
+      )}
+
       {mixes.length > 0 && (
         <section className="stack-tight">
           <h2>Mixed sets</h2>
@@ -123,6 +133,70 @@ export function TrackPage() {
         />
       </section>
     </div>
+  );
+}
+
+/** Mock design interviews: the track's problems, and the interviews taken so far. */
+function MockSection({
+  trackId,
+  problems,
+  interviews,
+}: {
+  trackId: string;
+  problems: ProblemOut[];
+  interviews: MockSummary[];
+}) {
+  const start = useStartMock(trackId);
+  const navigate = useNavigate();
+  const begin = (problemId: string) =>
+    start.mutate(problemId, { onSuccess: (interview) => navigate(`/mock/${interview.id}`) });
+
+  return (
+    <section className="stack-tight">
+      <h2>Mock interview</h2>
+      <p className="small muted">
+        I'll interview you through {STAGES.length} stages, from requirements to trade-offs, then
+        score each one. That uses your API credit: {MOCK_COST} an interview.
+      </p>
+      <ErrorNote error={start.error} />
+      <div className="card list">
+        {problems.map((problem) => (
+          <div key={problem.id} className="list-row">
+            <div className="list-main">
+              <span className="list-title">{problem.title}</span>
+              <span className="small muted">{problem.prompt}</span>
+            </div>
+            <div className="list-side">
+              <button
+                type="button"
+                className="button button-primary button-small"
+                disabled={start.isPending}
+                onClick={() => begin(problem.id)}
+              >
+                Start
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {interviews.length > 0 && (
+        <div className="card list">
+          {[...interviews].reverse().map((interview) => (
+            <div key={interview.id} className="list-row">
+              <div className="list-main">
+                <span className="list-title">{interview.title}</span>
+                <span className="small muted mono">{describeMock(interview)}</span>
+              </div>
+              <div className="list-side">
+                <Link to={`/mock/${interview.id}`} className="button button-small">
+                  {interview.status === "done" ? "Scorecard" : "Continue"}
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 

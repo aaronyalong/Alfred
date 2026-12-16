@@ -8,6 +8,8 @@ and orders its topics, and each topic is two files:
 - `<topic>.toml`: the question bank. Each question names the section it is about; that
   section is also its topic, for tracking mistakes.
 
+A track may also have `interviews.toml`: problems for mock design interviews (alfred.mock).
+
 Loading a track that breaks a rule raises BankError with every problem, so a bad question is
 caught by the tests, not shown to a student.
 """
@@ -37,6 +39,7 @@ from alfred.db.models import (
     SpaceKind,
 )
 from alfred.ingest import Block, BlockKind, Document, Page, SourceFormat, Unit
+from alfred.mock import Problem, ProblemError, read_problems
 from alfred.questions import Bloom, MultipleChoice, Question, Source, TopicMap, TrueFalse
 from alfred.questions.checks import check_set
 from alfred.questions.models import Topic as TopicEntry
@@ -71,6 +74,7 @@ class Track:
     slug: str
     name: str
     topics: tuple[Topic, ...]
+    problems: tuple[Problem, ...] = ()  # for mock interviews
 
 
 def load_tracks(root: Path = TRACKS) -> list[Track]:
@@ -86,9 +90,14 @@ def load_track(folder: Path) -> Track:
             topics.append(load_topic(folder, slug))
         except BankError as e:
             problems.append(str(e))
+    interviews: tuple[Problem, ...] = ()
+    try:
+        interviews = read_problems(folder / "interviews.toml")
+    except ProblemError as e:
+        problems.append(str(e))
     if problems:
         raise BankError("\n".join(problems))
-    return Track(slug=folder.name, name=meta["name"], topics=tuple(topics))
+    return Track(slug=folder.name, name=meta["name"], topics=tuple(topics), problems=interviews)
 
 
 def load_topic(folder: Path, slug: str) -> Topic:
@@ -225,6 +234,7 @@ def sync(session: Session, tracks: list[Track]) -> Synced:
     for position, track in enumerate(tracks):
         space = _get_or_add(session, Space, _id(track.slug), kind=SpaceKind.DRILLS)
         space.name = track.name
+        space.problems = [problem.model_dump() for problem in track.problems] or None
         space.created_at = _ORDER_BASE + timedelta(days=position)
         wanted.add(space.id)
         kept_documents: set[uuid.UUID] = set()

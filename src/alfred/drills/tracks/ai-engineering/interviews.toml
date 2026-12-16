@@ -1,0 +1,79 @@
+# Mock interview problems: AI system design. `prompt` is what the candidate is told at the
+# start; `brief` is for the interviewer and the scorer only: facts to give when asked, and
+# what a strong answer covers.
+
+[[problems]]
+id = "docs-assistant"
+title = "An assistant over company documents"
+prompt = "Let's design an assistant that answers employees' questions from the company's internal documents: wikis, policies and design docs, with sources for every answer."
+brief = """
+Facts to give when asked:
+- 20,000 employees; about 50,000 questions a day. 2 million documents, updated continuously.
+- Some documents are restricted: people must only get answers from documents they are allowed to read.
+- Answers should start within about 2 seconds and cite their sources. Saying "I don't know" is better than guessing.
+
+A strong answer covers:
+- Estimates: about 0.6 questions a second on average, a few at peak; per question a few thousand prompt tokens of retrieved text, so cost per answer in cents or below; index size from chunk count (millions of chunks times the embedding size).
+- API: ask (question, conversation id) streaming an answer with citations; feedback on an answer.
+- Data model: documents and chunks with their access lists; embeddings in a vector index; an ingestion log.
+- High-level: ingestion pipeline (fetch, chunk, embed, index) kept up to date incrementally; retrieval (hybrid keyword and vector search, then reranking); generation with the retrieved chunks and instructions to cite and to refuse when unsupported.
+- Deep dives: permission filtering at retrieval time, not after generation; chunking strategy; evaluation (a labeled question set, retrieval recall, answer faithfulness, citation correctness); stale documents; prompt injection inside documents.
+- Trade-offs: chunk size; hybrid search versus vectors only; model size versus latency and cost; caching.
+"""
+
+[[problems]]
+id = "support-agent"
+title = "A customer support agent"
+prompt = "Let's design an AI agent that handles customer support conversations for an online store: it answers questions and can take actions like checking an order or issuing a refund."
+brief = """
+Facts to give when asked:
+- 100,000 conversations a day; the goal is to resolve 60% without a human.
+- Tools available: look up orders, track shipments, issue refunds (up to $200 without approval), and hand over to a human agent.
+- Customers expect replies within a few seconds. Refunds must never be issued wrongly or twice.
+
+A strong answer covers:
+- Estimates: conversations of about 5 to 10 turns, each turn one or more model calls with tool results; tokens per conversation in the tens of thousands, so cost per conversation in cents, which matters at this volume.
+- API: chat messages in and out; tools defined with strict schemas; a handover event with a conversation summary.
+- Data model: conversations and messages; tool calls with their inputs and results; an audit log of actions.
+- High-level: an agent loop (model, tool calls, results, repeat) with a turn limit; tools as services that enforce their own rules; a human handover queue.
+- Deep dives: guardrails on actions (permissions checked in the tool, not by the model; confirmation before refunds; idempotency keys so a retried refund isn't issued twice); prompt injection from customer messages; evaluation (scripted conversations, resolution rate, wrong actions as a hard metric); when to hand over; monitoring.
+- Trade-offs: autonomy versus confirmation; one large model versus routing to cheaper ones; latency of multi-step tool use.
+"""
+
+[[problems]]
+id = "llm-gateway"
+title = "An LLM gateway"
+prompt = "Let's design an internal gateway that every team in the company uses to call large language models: one API in front of several model providers."
+brief = """
+Facts to give when asked:
+- 50 teams; about 2,000 requests a second at peak; requests range from short classifications to long streamed generations.
+- Providers have rate limits and occasional outages. Each team has a monthly budget.
+- Teams want streaming, retries handled for them, and a record of usage and cost per team.
+
+A strong answer covers:
+- Estimates: concurrency matters more than request rate: long streamed responses keep connections open for many seconds, so thousands of concurrent streams; token volume drives cost per team.
+- API: one request format mapped to each provider; streaming responses; team identity through an API key; model chosen by name or by tier.
+- Data model: teams, keys and budgets; a usage record per request (tokens, cost, latency, model); routing rules.
+- High-level: stateless gateway servers holding streaming connections; provider adapters; a rate limiter per team and per provider; usage events through a queue into storage for billing and dashboards.
+- Deep dives: retries with backoff and fallback to another provider or model, without retrying after part of a stream was sent; rate limiting with token buckets counted in tokens, not just requests; budget enforcement; prompt caching and response caching; keeping secrets and logged prompts safe.
+- Trade-offs: a central gateway as a single point of failure versus a library in each service; caching responses versus freshness; strict budgets versus availability.
+"""
+
+[[problems]]
+id = "eval-pipeline"
+title = "An evaluation pipeline for an LLM feature"
+prompt = "Let's design the evaluation system for an LLM feature that summarizes support tickets: it should tell the team whether a prompt or model change makes the summaries better or worse before it ships."
+brief = """
+Facts to give when asked:
+- The feature summarizes 30,000 tickets a day. The team changes prompts or models a few times a week.
+- There are no labels yet. Two engineers can spend a few hours labeling.
+- A full evaluation run should finish within about 30 minutes and cost little.
+
+A strong answer covers:
+- Estimates: a test set of a few hundred tickets; per run, one call per ticket for the feature and one or more for grading, so hundreds to a few thousand calls: minutes and a few dollars.
+- API: run an evaluation (prompt and model version, dataset version) and compare it with a baseline; results by case and by metric.
+- Data model: datasets with versions; cases (input, optional reference); runs (config, outputs, scores); graders with versions.
+- High-level: a dataset built from sampled real tickets, including hard and rare cases; a runner with concurrency and retries; graders: code checks where possible (length, format, required fields), and an LLM judge with a rubric for faithfulness and coverage; a comparison report.
+- Deep dives: validating the LLM judge against human labels before trusting it; avoiding overfitting the test set (hold out a part); noise between runs (repeat, look at differences per case, not only averages); online signals after shipping; privacy of ticket data.
+- Trade-offs: human labels versus judge cost and bias; pairwise comparison versus absolute scores; size of the test set versus run time and cost.
+"""

@@ -192,11 +192,19 @@ def _drills(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         return 1
     if args.check:
         count = sum(len(t.questions) for track in tracks for t in track.topics)
-        print(f"{len(tracks)} track(s), {count} questions: all pass the checks")
+        problems = sum(len(track.problems) for track in tracks)
+        print(
+            f"{len(tracks)} track(s), {count} questions, {problems} interview problems: "
+            "all pass the checks"
+        )
         return 0
     with make_sessions().begin() as session:
         synced = sync(session, tracks)
-    print(f"Loaded {synced.tracks} track(s): {synced.topics} topics, {synced.questions} questions")
+    problems = sum(len(track.problems) for track in tracks)
+    print(
+        f"Loaded {synced.tracks} track(s): {synced.topics} topics, {synced.questions} questions, "
+        f"{problems} interview problems"
+    )
     return 0
 
 

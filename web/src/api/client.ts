@@ -29,6 +29,13 @@ export type Source = Schemas["SourceOut"];
 export type Bloom = Schemas["Bloom"];
 export type AttemptOut = Schemas["AttemptOut"];
 export type Given = number | boolean;
+export type ProblemOut = Schemas["ProblemOut"];
+export type MockSummary = Schemas["MockSummary"];
+export type MockDetail = Schemas["MockDetail"];
+export type MockTurn = Schemas["MockTurnOut"];
+export type Stage = Schemas["Stage"];
+export type StageRating = Schemas["StageRating"];
+export type Scorecard = Schemas["Scorecard"];
 
 // The API is served from the same origin as the page (the dev server forwards /api to it).
 export const api = createClient<paths>({

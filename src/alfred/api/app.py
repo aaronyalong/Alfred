@@ -32,8 +32,14 @@ from alfred.api.schemas import (
     ImportOut,
     InterviewOut,
     MixIn,
+    MockDetail,
+    MockIn,
+    MockSummary,
+    MockTurnIn,
+    MockTurnOut,
     MultipleChoiceOut,
     PageOut,
+    ProblemOut,
     QuestionOut,
     ResponseIn,
     ResponseOut,
@@ -56,6 +62,9 @@ from alfred.db.models import (
     FeedbackStatus,
     ImportRecord,
     JobKind,
+    MockInterview,
+    MockStatus,
+    MockTurn,
     PracticeSet,
     QuestionRecord,
     ResponseRecord,
@@ -68,6 +77,7 @@ from alfred.db.models import (
 from alfred.db.session import Sessions, make_sessions
 from alfred.ingest import Document, IngestError, Limits
 from alfred.ingest.detect import detect_format
+from alfred.mock import Problem, Role, Scorecard, Stage, opening
 from alfred.questions import (
     AnyQuestion,
     Feedback,
@@ -211,6 +221,8 @@ def get_space(space_id: uuid.UUID, db: Db) -> SpaceDetail:
             for s in space.sets
         ],
         imports=[_import_out(i) for i in space.imports],
+        problems=[ProblemOut(id=p.id, title=p.title, prompt=p.prompt) for p in _problems(space)],
+        mock_interviews=[MockSummary(**_mock_summary(m)) for m in space.mock_interviews],
     )
 
 
@@ -224,6 +236,127 @@ def delete_space(space_id: uuid.UUID, db: Db, request: Request) -> None:
     db.commit()
     for document_id in document_ids:  # uploads still waiting to be parsed
         uploads.discard(request.app.state.upload_dir, document_id)
+
+
+# --- Mock interviews ---------------------------------------------------------------------------
+
+
+@router.post("/spaces/{space_id}/mock-interviews", status_code=status.HTTP_201_CREATED)
+def start_mock(space_id: uuid.UUID, body: MockIn, db: Db) -> MockDetail:
+    """Starts a mock interview: the interviewer's opening comes from the problem, so it is
+    ready at once and waits for the candidate."""
+    space = _get(db, Space, space_id)
+    problem = next((p for p in _problems(space) if p.id == body.problem_id), None)
+    if problem is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such interview problem here.")
+    record = MockInterview(
+        space=space,
+        problem=problem.model_dump(),
+        stage=Stage.REQUIREMENTS,
+        status=MockStatus.WAITING,
+        cost_usd=0.0,
+        turns=[
+            MockTurn(
+                position=0, role=Role.INTERVIEWER, stage=Stage.REQUIREMENTS, text=opening(problem)
+            )
+        ],
+    )
+    db.add(record)
+    db.commit()
+    return _mock_detail(record)
+
+
+@router.get("/mock-interviews/{interview_id}")
+def get_mock(interview_id: uuid.UUID, db: Db) -> MockDetail:
+    return _mock_detail(_get(db, MockInterview, interview_id))
+
+
+@router.post("/mock-interviews/{interview_id}/turns", status_code=status.HTTP_202_ACCEPTED)
+def answer_mock(interview_id: uuid.UUID, body: MockTurnIn, db: Db) -> MockDetail:
+    """Adds the candidate's message and queues the interviewer's reply. Poll the interview."""
+    record = _waiting(db, interview_id)
+    if record.turns[-1].role is Role.CANDIDATE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "The last reply failed: try it again before going on."
+        )
+    record.turns.append(
+        MockTurn(
+            position=len(record.turns),
+            role=Role.CANDIDATE,
+            stage=record.stage,
+            text=body.text,
+            move_on=body.move_on,
+        )
+    )
+    return _queue_mock(db, record, MockStatus.THINKING, JobKind.MOCK_REPLY)
+
+
+@router.post("/mock-interviews/{interview_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+def retry_mock(interview_id: uuid.UUID, db: Db) -> MockDetail:
+    """Asks for the interviewer's reply again, after it failed."""
+    record = _waiting(db, interview_id)
+    if record.turns[-1].role is not Role.CANDIDATE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "There is no reply to try again.")
+    return _queue_mock(db, record, MockStatus.THINKING, JobKind.MOCK_REPLY)
+
+
+@router.post("/mock-interviews/{interview_id}/finish", status_code=status.HTTP_202_ACCEPTED)
+def finish_mock(interview_id: uuid.UUID, db: Db) -> MockDetail:
+    """Ends the interview where it is and queues the scorecard."""
+    record = _waiting(db, interview_id)
+    if not any(t.role is Role.CANDIDATE for t in record.turns):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Answer at least once before ending.")
+    return _queue_mock(db, record, MockStatus.SCORING, JobKind.MOCK_SCORE)
+
+
+def _waiting(db: Session, interview_id: uuid.UUID) -> MockInterview:
+    record = _get(db, MockInterview, interview_id)
+    if record.status in (MockStatus.THINKING, MockStatus.SCORING):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Wait for the interviewer first.")
+    if record.status is MockStatus.DONE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This interview is over.")
+    return record
+
+
+def _queue_mock(
+    db: Session, record: MockInterview, next_status: MockStatus, kind: JobKind
+) -> MockDetail:
+    record.status, record.error = next_status, None
+    jobs.enqueue(db, kind, record.id)
+    db.commit()
+    return _mock_detail(record)
+
+
+def _problems(space: Space) -> list[Problem]:
+    return [Problem.model_validate(p) for p in space.problems or []]
+
+
+def _mock_summary(record: MockInterview) -> dict[str, Any]:
+    problem = Problem.model_validate(record.problem)
+    scorecard = Scorecard.model_validate(record.scorecard) if record.scorecard else None
+    return {
+        "id": record.id,
+        "problem_id": problem.id,
+        "title": problem.title,
+        "status": record.status,
+        "stage": record.stage,
+        "answers": sum(t.role is Role.CANDIDATE for t in record.turns),
+        "overall": scorecard.overall if scorecard else None,
+        "created_at": record.created_at,
+    }
+
+
+def _mock_detail(record: MockInterview) -> MockDetail:
+    space = record.space
+    return MockDetail(
+        **_mock_summary(record),
+        space_id=space.id,
+        space_name=space.name,
+        error=record.error,
+        cost_usd=record.cost_usd,
+        turns=[MockTurnOut(role=t.role, stage=t.stage, text=t.text) for t in record.turns],
+        scorecard=Scorecard.model_validate(record.scorecard) if record.scorecard else None,
+    )
 
 
 # --- Documents -------------------------------------------------------------------------------

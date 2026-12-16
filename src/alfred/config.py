@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # Feedback on interview answers. Haiku matched Opus on coverage and stronger answers in a
     # side-by-side check, at about 1/36 of the cost; the question writer stays on alfred_model.
     alfred_feedback_model: str = "claude-haiku-5-5"
+    # Mock interviews: every interviewer reply and the scorecard. A reply is a short chat
+    # turn, so speed and price matter more than depth.
+    alfred_mock_model: str = "claude-haiku-5-5"
     # Saved vision readings contain course text, so the default lives in git-ignored data/private.
     alfred_cache_dir: Path = Path("data/private/cache")
 

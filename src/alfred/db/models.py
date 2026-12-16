@@ -26,6 +26,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from alfred.mock import Role, Stage
+
 
 class SpaceKind(StrEnum):
     """What a study space is for. Each kind gets its own pages and question prompts."""
@@ -91,6 +93,15 @@ class JobKind(StrEnum):
     GENERATE_SET = "generate_set"
     IMPORT_SOURCES = "import_sources"
     GIVE_FEEDBACK = "give_feedback"
+    MOCK_REPLY = "mock_reply"  # the interviewer's next message in a mock interview
+    MOCK_SCORE = "mock_score"  # the scorecard at its end
+
+
+class MockStatus(StrEnum):
+    WAITING = "waiting"  # for the candidate's next message
+    THINKING = "thinking"  # the interviewer is writing a reply
+    SCORING = "scoring"  # over; the scorecard is being written
+    DONE = "done"
 
 
 class JobStatus(StrEnum):
@@ -156,6 +167,11 @@ class Space(Base):
     )
     imports: Mapped[list["ImportRecord"]] = relationship(
         cascade="all, delete-orphan", order_by="ImportRecord.created_at"
+    )
+    # Drills only: the track's mock interview problems (mock.Problem), from interviews.toml.
+    problems: Mapped[list[dict[str, Any]] | None] = mapped_column(_Json)
+    mock_interviews: Mapped[list["MockInterview"]] = relationship(
+        back_populates="space", cascade="all, delete-orphan", order_by="MockInterview.created_at"
     )
 
 
@@ -327,6 +343,46 @@ class Answer(Base):
     # An option index, true/false, or null when the question was skipped.
     given: Mapped[int | bool | None] = mapped_column(_Json)
     correct: Mapped[bool]
+
+
+class MockInterview(Base):
+    """A mock system design interview: a chat with the interviewer, then a scorecard."""
+
+    __tablename__ = "mock_interviews"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), index=True
+    )
+    # A mock.Problem, as it was when the interview started: editing the file later doesn't
+    # change an interview under way.
+    problem: Mapped[dict[str, Any]]
+    stage: Mapped[Stage] = mapped_column(_status(Stage))
+    status: Mapped[MockStatus] = mapped_column(_status(MockStatus))
+    error: Mapped[str | None] = mapped_column(Text)  # the last reply or scoring that failed
+    scorecard: Mapped[dict[str, Any] | None]  # a mock.Scorecard
+    cost_usd: Mapped[float | None]  # None once a call ran on a model with no known price
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+    space: Mapped[Space] = relationship(back_populates="mock_interviews")
+    turns: Mapped[list["MockTurn"]] = relationship(
+        cascade="all, delete-orphan", order_by="MockTurn.position"
+    )
+
+
+class MockTurn(Base):
+    __tablename__ = "mock_turns"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    interview_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("mock_interviews.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    role: Mapped[Role] = mapped_column(_status(Role))
+    stage: Mapped[Stage] = mapped_column(_status(Stage))
+    text: Mapped[str] = mapped_column(Text)
+    move_on: Mapped[bool] = mapped_column(default=False)  # the candidate asked for the next stage
+    created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class Job(Base):

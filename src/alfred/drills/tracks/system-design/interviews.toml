@@ -1,0 +1,85 @@
+# Mock interview problems. `prompt` is what the candidate is told at the start; `brief` is
+# for the interviewer and the scorer only: facts to give when asked, and what a strong
+# answer covers.
+
+[[problems]]
+id = "url-shortener"
+title = "A URL shortener"
+prompt = "Let's design a URL shortener: a service that turns a long URL into a short link, and sends anyone who opens the short link to the original URL."
+brief = """
+Facts to give when asked:
+- 100 million new links a month; reads outnumber writes about 100 to 1.
+- Links never expire unless the owner deletes them. Custom aliases are optional.
+- Basic click counts per link are wanted; full analytics are out of scope.
+- Redirects should be fast (under about 50 ms) and highly available.
+
+A strong answer covers:
+- Estimates: about 40 writes and 4,000 redirects a second on average, more at peaks; roughly 6 billion links over 5 years at a few hundred bytes each, a few TB.
+- API: create (long URL, optional alias) returns the short code; GET /{code} answers with a redirect (301 is cached by browsers, 302 lets every click be counted).
+- Data model: code -> long URL, owner, created time; a key-value store or a database with the code as the primary key.
+- Short codes: base62 of 7 characters gives about 3.5 trillion codes. Either a counter or ID generator encoded in base62 (unique, but guessable), or random or hashed codes with a collision check.
+- High-level: stateless API servers behind a load balancer, a cache in front of the store for hot links.
+- Deep dives: caching popular links (most traffic goes to few links); generating unique codes across servers without a single bottleneck; counting clicks asynchronously through a queue instead of on the redirect path; abuse such as malicious links.
+- Trade-offs: 301 versus 302; counter versus random codes; SQL versus key-value.
+"""
+
+[[problems]]
+id = "news-feed"
+title = "A social news feed"
+prompt = "Let's design the home feed of a social app: people follow other users, and their feed shows recent posts from the people they follow, newest first."
+brief = """
+Facts to give when asked:
+- 200 million daily active users; each opens the feed about 10 times a day.
+- Users post about once a day on average; the average user follows 200 accounts, but some accounts have tens of millions of followers.
+- Posts are text with optional images. A chronological feed is fine; ranking is out of scope.
+- The feed should load in under about 200 ms. A post may take a few seconds to show up in feeds.
+
+A strong answer covers:
+- Estimates: about 23,000 feed reads a second on average and 2,300 posts a second; feed reads dominate. Images go to object storage behind a CDN.
+- API: create a post; get the feed with cursor pagination; follow and unfollow.
+- Data model: users, posts (author, time), follows (follower, followee); a precomputed feed per user of post ids.
+- Fan-out on write (push each new post into followers' feeds: fast reads, costly for accounts with millions of followers) versus fan-out on read (merge followees' posts at read time: cheap writes, slow reads). The usual answer is a hybrid: push for most accounts, pull for celebrity accounts and merge at read time.
+- High-level: post service, a queue feeding fan-out workers, a feed cache (such as Redis lists of post ids), a post store, media in object storage with a CDN.
+- Deep dives: the celebrity problem; cache memory (keep only the latest few hundred ids per feed); pagination; new users with empty feeds; deletes and unfollows.
+- Trade-offs: push versus pull; freshness versus cost; consistency of the feed.
+"""
+
+[[problems]]
+id = "chat"
+title = "A chat service"
+prompt = "Let's design a chat service: one-to-one and small group conversations, with messages delivered in real time and history kept on every device."
+brief = """
+Facts to give when asked:
+- 50 million daily active users, each sending about 40 messages a day.
+- Groups have up to 100 members. Text messages only; files and calls are out of scope.
+- Delivery should feel instant (under about 500 ms) when the recipient is online. Offline users get their messages when they reconnect. Users have several devices.
+- Messages are kept indefinitely; order within a conversation must be preserved.
+
+A strong answer covers:
+- Estimates: about 2 billion messages a day, roughly 23,000 a second on average; about 200 GB of new messages a day at 100 bytes each.
+- API: a persistent connection (WebSocket) for sending and receiving; HTTP for history with cursor pagination; message ids for acknowledgements.
+- Data model: conversations, members, messages keyed by conversation and a sequence number or time-ordered id; a wide-column store suits the write volume and the read pattern (latest messages of one conversation).
+- High-level: connection servers hold the open sockets; a registry of which server each user is connected to; a message service that stores, then routes to the recipients' connection servers; push notifications for offline users.
+- Deep dives: ordering within a conversation (a per-conversation sequence); delivery guarantees (at-least-once with client acknowledgements and deduplication by message id); syncing several devices (each tracks the last sequence it has); presence; scaling connection servers and handling reconnects.
+- Trade-offs: WebSocket versus long polling; fan-out to group members; storage choice.
+"""
+
+[[problems]]
+id = "file-sharing"
+title = "A file sharing service"
+prompt = "Let's design a file sharing service: users upload files, then share them by link, and anyone with the link can download the file."
+brief = """
+Facts to give when asked:
+- 10 million uploads a day; files average 5 MB and can be up to 5 GB.
+- Downloads are about 10 times uploads, and a few files go viral.
+- Links can be public or limited to signed-in users, and can expire. Editing files and folders sync are out of scope.
+- Files must never be lost.
+
+A strong answer covers:
+- Estimates: about 50 TB of new data a day, so object storage rather than a database for the bytes; about 115 uploads and 1,150 downloads a second on average.
+- API: start an upload (returns a presigned upload URL, or multipart for large files), complete it; create a share link; resolve a link to a short-lived presigned download URL.
+- Data model: file metadata in a database (owner, size, type, storage key, status); share links (token, file, expiry, visibility).
+- High-level: clients upload directly to object storage with presigned URLs, so bytes don't pass through the app servers; metadata service; a CDN in front for popular downloads.
+- Deep dives: multipart and resumable uploads for big files; durability through object storage replication; viral files served from the CDN; access checks before issuing download URLs; malware scanning after upload; deduplication by content hash; cleaning up abandoned uploads.
+- Trade-offs: presigned URLs versus proxying through servers; CDN cost and cache invalidation for private files; storage classes for old files.
+"""

@@ -20,6 +20,7 @@ from alfred.db.models import (
     FeedbackStatus,
     ImportKind,
     ImportStatus,
+    MockStatus,
     SetFormat,
     SetOrigin,
     SetStatus,
@@ -27,6 +28,7 @@ from alfred.db.models import (
 )
 from alfred.imports import github_user, website_url
 from alfred.ingest import SourceFormat, Unit
+from alfred.mock import Role, Scorecard, Stage
 from alfred.questions import Bloom, InterviewKind, Rating
 
 MAX_QUESTIONS = 50
@@ -129,6 +131,25 @@ class ImportOut(BaseModel):
     created_at: datetime
 
 
+class ProblemOut(BaseModel):
+    """A mock interview problem. Its brief is for the interviewer only and never sent."""
+
+    id: str
+    title: str
+    prompt: str
+
+
+class MockSummary(BaseModel):
+    id: uuid.UUID
+    problem_id: str
+    title: str
+    status: MockStatus
+    stage: Stage
+    answers: int  # the candidate's messages so far
+    overall: Rating | None  # once scored
+    created_at: datetime
+
+
 class SpaceDetail(BaseModel):
     id: uuid.UUID
     kind: SpaceKind
@@ -136,6 +157,32 @@ class SpaceDetail(BaseModel):
     documents: list[DocumentOut]
     sets: list[SetSummary]
     imports: list[ImportOut]
+    problems: list[ProblemOut]  # drills only: mock interview problems
+    mock_interviews: list[MockSummary]
+
+
+class MockIn(_In):
+    problem_id: str = Field(min_length=1, max_length=100)
+
+
+class MockTurnIn(_In):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    move_on: bool = False  # ask the interviewer to go to the next stage
+
+
+class MockTurnOut(BaseModel):
+    role: Role
+    stage: Stage
+    text: str
+
+
+class MockDetail(MockSummary):
+    space_id: uuid.UUID
+    space_name: str
+    error: str | None  # the last reply or scoring that failed; it can be tried again
+    cost_usd: float | None
+    turns: list[MockTurnOut]
+    scorecard: Scorecard | None
 
 
 class SetIn(_In):
