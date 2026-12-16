@@ -4,6 +4,37 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-15: Questions on diagrams
+
+**Problem:** no generated question used a diagram. The prompt told the model to prefer facts
+a page states plainly, so the diagrams read by the vision engine were skipped, even on
+decks where most of the content is diagrams.
+
+**Change:** diagrams and formulas read from images are now wrapped in `<diagram>` and
+`<formula>` tags when the document is sent to the model, so it can tell them apart from the
+page's own text. The prompt asks for questions on diagrams in proportion to how much of the
+document they make up, quoting their labels and facts, not the description of their looks.
+The tags are added only when the document is rendered, so a quote from a diagram still
+matches the page text that the citation check reads.
+
+**Result** (AWS VPC/VPN/EC2 deck, 19 slides, 16 with diagrams, 10 questions):
+
+| | Before | After |
+|---|---|---|
+| Questions quoting a diagram | 0 | 2 |
+| Rejected by the checks | 0 | 0 |
+
+Both diagram questions are sound: one asks which port the security-group diagram allows
+from the web server to MySQL, the other asks for the next step in the Client VPN setup
+flow. Both quote labels, not icons or colors.
+
+**Still short of "in proportion":** diagram transcriptions are 56% of the deck's text but
+produced 2 of 10 questions. Character share overstates them, since a transcription is
+verbose (it describes the layout as well as the content), so the right target isn't clear.
+One run of 10 questions is too small to tune against; this waits for the labeled set.
+
+---
+
 ## 2026-11-21: One command to run it: Docker Compose
 
 **Done:** `docker compose up --build` starts Postgres, runs the migrations, then starts

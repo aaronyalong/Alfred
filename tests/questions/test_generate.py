@@ -159,3 +159,18 @@ def test_a_refusal_or_invalid_answer_raises_generation_error() -> None:
         declined.generate(deck())
     with pytest.raises(GenerationError, match=r"invalid question set \(cut off at max_tokens\)"):
         cut_off.generate(deck())
+
+
+def test_transcribed_diagrams_are_marked_and_still_quotable() -> None:
+    diagram = "Labels: Customer Gateway → VPN Connection → VPN Gateway"
+    blocks = (
+        Block(kind=BlockKind.TEXT, text=SLIDE_2),
+        Block(kind=BlockKind.DIAGRAM, text=diagram),
+    )
+    document = deck().model_copy(update={"pages": (Page(number=1, blocks=blocks),)})
+
+    text = render_document(document)
+
+    assert f"{SLIDE_2}\n\n<diagram>\n{diagram}\n</diagram>" in text
+    # The citation check reads the page's own text, so the tags can't break a quote.
+    assert "<diagram>" not in document.page(1).text

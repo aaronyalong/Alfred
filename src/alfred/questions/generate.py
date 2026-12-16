@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from alfred import llm
 from alfred.config import get_settings
-from alfred.ingest import Document
+from alfred.ingest import Block, BlockKind, Document
 from alfred.questions.checks import check_set, normalize
 from alfred.questions.models import (
     Bloom,
@@ -72,8 +72,12 @@ favoring understand_apply.
 - topic_ids: ids from the topic map. Spread the questions across topics in proportion to \
 how much of the document each covers.
 - Skip content that isn't course material: jokes, cartoons, image credits, logistics.
-- Some pages include formulas and diagrams transcribed from images, which may contain \
-errors; such pages say so in their notes. Prefer facts the page states plainly.
+- <formula> and <diagram> elements are images on the page, transcribed by a vision model. \
+Diagrams are course content too: when one shows something the course teaches (the steps of \
+a process in order, which component connects to which, what a chart compares), write \
+questions on it, in proportion to how much of the document is diagrams. Quote the \
+diagram's labels or the facts it states, not the transcriber's description of its looks \
+(icons, colors, layout). Skip a transcription that seems garbled.
 
 {_UNTRUSTED}"""
 
@@ -268,9 +272,18 @@ def render_document(document: Document) -> str:
         if not page.text:
             continue
         notes = f' notes="{html.escape("; ".join(page.issues))}"' if page.issues else ""
-        pages.append(f'<{unit} number="{page.number}"{notes}>\n{page.text}\n</{unit}>')
+        text = "\n\n".join(map(_render_block, page.blocks))
+        pages.append(f'<{unit} number="{page.number}"{notes}>\n{text}\n</{unit}>')
     name = html.escape(document.source_name)
     return f'<document name="{name}" unit="{unit}">\n' + "\n".join(pages) + "\n</document>"
+
+
+def _render_block(block: Block) -> str:
+    # Marked, so the model can tell a vision transcription from the page's own text. The
+    # tags sit outside the text, so quotes from inside still match the page.
+    if block.kind in (BlockKind.FORMULA, BlockKind.DIAGRAM):
+        return f"<{block.kind}>\n{block.text}\n</{block.kind}>"
+    return block.text
 
 
 def _topic_map(out: _TopicsOut, document: Document) -> TopicMap:
