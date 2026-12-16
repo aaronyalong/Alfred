@@ -94,7 +94,7 @@ class SetSummary(BaseModel):
     error: str | None
     count: int  # questions asked for
     format: SetFormat
-    origin: SetOrigin  # a built-in bank, or written by Claude on request
+    origin: SetOrigin  # a built-in bank, written by Claude on request, or a mix of those
     document_ids: list[uuid.UUID]  # what its questions were written from
     questions: int  # questions that passed the checks
     last_score: Score | None  # quizzes
@@ -143,6 +143,10 @@ class SetIn(_In):
     count: int = Field(default=10, ge=1, le=MAX_QUESTIONS)
     format: SetFormat = SetFormat.MIXED
     name: Name | None = None
+
+
+class MixIn(_In):
+    count: int = Field(default=10, ge=1, le=MAX_QUESTIONS)
 
 
 class SourceOut(BaseModel):

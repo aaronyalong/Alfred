@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { useCreateSet, useSpace } from "../api/hooks";
+import { useCreateMix, useCreateSet, useSpace } from "../api/hooks";
 import { AlfredSays } from "../components/Alfred";
 import { Preview } from "../components/Documents";
 import { SetList } from "../components/Sets";
 import { ErrorNote, Loading } from "../components/Status";
 import {
+  MIX_QUESTIONS,
   NEW_QUESTIONS,
   NEW_SET_COST,
   type QuestionSource,
   type TopicRow,
   describeTopic,
+  mixedSets,
   topicRows,
   trackLine,
 } from "../drills";
@@ -44,6 +46,7 @@ export function TrackPage() {
   const rows = topicRows(track.data);
   const banked = rows.reduce((sum, row) => sum + (row.bank?.questions ?? 0), 0);
   const written = track.data.sets.filter((s) => s.origin === "generated");
+  const mixes = mixedSets(track.data);
   const notes = rows.find((row) => row.notes.id === reading)?.notes;
 
   return (
@@ -61,6 +64,8 @@ export function TrackPage() {
       <AlfredSays tone="lit">
         <p className="alfred-line">{trackLine(track.data, source)}</p>
       </AlfredSays>
+
+      <MixLine trackId={trackId} />
 
       <fieldset className="field">
         <legend>Questions from</legend>
@@ -103,6 +108,13 @@ export function TrackPage() {
         {notes && <Preview document={notes} label="Notes" />}
       </section>
 
+      {mixes.length > 0 && (
+        <section className="stack-tight">
+          <h2>Mixed sets</h2>
+          <SetList sets={mixes} empty="" />
+        </section>
+      )}
+
       <section className="stack-tight">
         <h2>Written by Claude</h2>
         <SetList
@@ -110,6 +122,38 @@ export function TrackPage() {
           empty="None yet. Choose New from Claude above to have fresh questions written."
         />
       </section>
+    </div>
+  );
+}
+
+/** One set from every topic: what was missed comes back first. Free, whichever source is on. */
+function MixLine({ trackId }: { trackId: string }) {
+  const create = useCreateMix(trackId);
+  const navigate = useNavigate();
+
+  return (
+    <div className="card list">
+      <div className="list-row">
+        <div className="list-main">
+          <span className="list-title">All topics, mixed</span>
+          <span className="small muted mono">
+            {MIX_QUESTIONS} questions · missed ones come back first · free
+          </span>
+          <ErrorNote error={create.error} />
+        </div>
+        <div className="list-side">
+          <button
+            type="button"
+            className="button button-primary button-small"
+            disabled={create.isPending}
+            onClick={() =>
+              create.mutate(MIX_QUESTIONS, { onSuccess: (set) => navigate(`/sets/${set.id}`) })
+            }
+          >
+            Start a mixed set
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

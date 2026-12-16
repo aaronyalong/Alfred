@@ -16,6 +16,7 @@ from alfred.worker import Worker
 from tests.conftest import MakePdf
 from tests.fake_claude import FakeClaude
 from tests.questions.test_generate import QUESTIONS, SLIDE_2, SLIDE_3, TOPICS
+from tests.test_drills import write_topic
 
 
 @pytest.fixture
@@ -77,3 +78,11 @@ def client(sessions: Sessions, upload_dir: Path) -> Iterator[TestClient]:
 def lecture(make_pdf: MakePdf) -> Path:
     """A three-page PDF whose pages 2 and 3 carry the text the fake questions quote."""
     return make_pdf(["Cloud networking", SLIDE_2, SLIDE_3])
+
+
+@pytest.fixture
+def track_dir(tmp_path: Path) -> Path:
+    """A drills track with one topic, Caching, and its two-question bank."""
+    folder = write_topic(tmp_path / "tracks" / "system-design")
+    (folder / "track.toml").write_text('name = "System design"\ntopics = ["caching"]\n')
+    return folder

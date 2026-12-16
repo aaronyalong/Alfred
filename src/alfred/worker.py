@@ -348,7 +348,11 @@ def _asked(session: Session, document_id: uuid.UUID) -> list[str]:
     data = session.scalars(
         select(QuestionRecord.data)
         .join(PracticeSet)
-        .where(QuestionRecord.document_id == document_id, QuestionRecord.problems.is_(None))
+        .where(
+            QuestionRecord.document_id == document_id,
+            QuestionRecord.problems.is_(None),
+            QuestionRecord.source_id.is_(None),  # a mixed set's copies are already listed
+        )
         .order_by(PracticeSet.created_at.desc(), QuestionRecord.position)
         .limit(_ASKED_LIMIT)
     )

@@ -129,3 +129,41 @@ test("a topic's notes can be read on the page", async () => {
   expect(await screen.findByText("Notes · Evals")).toBeInTheDocument();
   expect(screen.getByText(/An eval is a set of test inputs/)).toBeInTheDocument();
 });
+
+test("a mixed set draws on every topic, for free, whichever source is chosen", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("alfred.questionSource", "claude");
+  let asked: unknown;
+  serve({
+    "GET /api/spaces/t1": () => track,
+    "POST /api/spaces/t1/mixes": async (request) => {
+      asked = await request.json();
+      return { ...bank("m1", "d1", "Mixed set 1"), origin: "mix", document_ids: ["d1", "d2"] };
+    },
+  });
+  renderTrack();
+
+  expect(
+    await screen.findByText("10 questions · missed ones come back first · free"),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Start a mixed set" }));
+
+  expect(await screen.findByText("Set page")).toBeInTheDocument();
+  expect(asked).toEqual({ count: 10 });
+});
+
+test("mixed sets are listed on their own, not under a topic or Claude", async () => {
+  const mixed = { ...bank("m1", "d1", "Mixed set 1"), origin: "mix" as const };
+  serve({
+    "GET /api/spaces/t1": () => ({
+      ...track,
+      sets: [...track.sets, { ...mixed, document_ids: ["d1", "d2"] }],
+    }),
+  });
+  renderTrack();
+
+  expect(await screen.findByRole("heading", { name: "Mixed sets" })).toBeInTheDocument();
+  expect(screen.getByText("Mixed set 1")).toBeInTheDocument();
+  expect(screen.getByText(/None yet\. Choose New from Claude/)).toBeInTheDocument();
+  expect(screen.queryByText(/set from Claude/)).not.toBeInTheDocument();
+});

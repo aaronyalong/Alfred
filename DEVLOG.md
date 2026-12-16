@@ -4,6 +4,47 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-16: Mixed sets: what you missed comes back
+
+A track's topics used to be practiced one at a time. A mixed set takes 10 questions from
+every topic at once, picked in this order:
+
+1. questions whose latest answer was wrong;
+2. questions never answered, taking turns between topics so the set spreads out, starting
+   with the topic with the highest share of wrong answers;
+3. questions answered right, the longest ago first.
+
+It is shuffled before it is shown. A skipped question doesn't count as answered, so a
+set submitted half-done doesn't mark the rest as missed.
+
+**Copies, not shared rows:** a question belongs to one set, and answers point at question
+rows. A mixed set therefore copies its questions, and each copy keeps `source_id`, the
+question it came from. History is read through `coalesce(source_id, id)`, so an answer to
+a copy counts for the original and the reverse. When a question is removed from a bank,
+its copies stay as they were asked (`ON DELETE SET NULL`), and mixes are never mixed again.
+
+**Free and instant:** nothing is written by a model, so the set is ready as soon as it is
+asked for. It draws on Claude's sets as well as the banks, so paid-for questions get reused.
+The API (`POST /api/spaces/{id}/mixes`) works for any space with quiz questions; only the
+track page has a button so far.
+
+**Checked:** unit tests for the pick order, and API tests on Postgres covering the full
+flow:
+- a missed question comes back;
+- answering its copy right moves the next mix on to another topic;
+- skipped answers are ignored;
+- a mix outlives a question removed from its bank.
+
+A real mix of System design in Docker gave 10 questions from 10 different topics.
+
+The questions Claude sees as already asked skip copies, so a mixed question isn't listed
+twice.
+
+**The migration uses batch mode:** SQLite, the tests' default, can't add a foreign key
+with ALTER TABLE.
+
+---
+
 ## 2026-12-15: Drills: built-in notes and question banks, with new questions on request
 
 Interview prep for concepts (slice 1 of Phase 7) starts with an AI engineering track: five

@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from alfred.db.session import Sessions
@@ -13,13 +12,6 @@ from alfred.worker import Worker
 from tests.fake_claude import FakeClaude
 from tests.test_drills import BANK, write_topic
 from tests.web.test_api import PDF
-
-
-@pytest.fixture
-def track_dir(tmp_path: Path) -> Path:
-    folder = write_topic(tmp_path / "tracks" / "system-design")
-    (folder / "track.toml").write_text('name = "System design"\ntopics = ["caching"]\n')
-    return folder
 
 
 def load(sessions: Sessions, folder: Path) -> Track:
@@ -152,6 +144,7 @@ def test_claude_can_write_new_questions_from_the_notes(
         make_generator=lambda: Generator(claude.client),
     )
 
+    assert client.post(f"/api/spaces/{space['id']}/mixes", json={}).status_code == 201
     created = client.post(
         f"/api/spaces/{space['id']}/sets",
         json={"document_ids": [space["documents"][0]["id"]], "count": 1, "format": "true_false"},
@@ -167,7 +160,8 @@ def test_claude_can_write_new_questions_from_the_notes(
         b["text"] for b in request["messages"][0]["content"] if "<already_asked>" in b["text"]
     ]
     assert len(already) == 1
-    assert "- What happens on a cache miss in cache-aside?" in already[0]
+    # Once, though a mixed set holds a copy of it.
+    assert already[0].count("- What happens on a cache miss in cache-aside?") == 1
 
 
 def test_topics_appear_in_the_order_of_track_toml_even_when_added_later(

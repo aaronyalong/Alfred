@@ -9,6 +9,8 @@ export type QuestionSource = "bank" | "claude";
  * on Opus (2026-12-15). */
 export const NEW_QUESTIONS = 10;
 export const NEW_SET_COST = "about 8¢";
+/** Questions in a mixed set: picked from every topic's bank and Claude's sets. */
+export const MIX_QUESTIONS = 10;
 
 export interface TopicRow {
   notes: DocumentOut;
@@ -50,5 +52,10 @@ export function trackLine(track: SpaceDetail, source: QuestionSource): string {
   if (fresh) {
     return `Every bank question was written and checked ahead of time, so practice is free. Start with ${fresh.notes.name}?`;
   }
-  return "You've been through every topic's bank. Take one again, or switch to new questions from Claude.";
+  return "You've been through every topic's bank. A mixed set brings back what you missed, then the rest, a little from each topic.";
+}
+
+/** A track's mixed sets, oldest first. */
+export function mixedSets(track: SpaceDetail): SetSummary[] {
+  return track.sets.filter((s) => s.origin === "mix");
 }

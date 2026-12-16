@@ -63,6 +63,8 @@ class SetOrigin(StrEnum):
 
     GENERATED = "generated"  # Claude, through the API, when the set was asked for
     BANK = "bank"  # a built-in question bank: written and checked ahead of time, free to use
+    # Copied from the space's other sets, missed questions first (alfred.mix). Free.
+    MIX = "mix"
 
 
 class FeedbackStatus(StrEnum):
@@ -262,6 +264,10 @@ class QuestionRecord(Base):
     # Why the code checks rejected it. Rejected questions are kept for review, never shown.
     problems: Mapped[list[str] | None]
     flagged_at: Mapped[datetime | None]  # the student reported a problem with it
+    # In a mixed set, the question this is a copy of: answers to either are one history.
+    source_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("questions.id", ondelete="SET NULL")
+    )
 
     set: Mapped[PracticeSet] = relationship(back_populates="questions")
     document: Mapped[DocumentRecord] = relationship()

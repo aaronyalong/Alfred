@@ -127,6 +127,21 @@ export function useCreateSet(spaceId: string) {
   });
 }
 
+/** A set mixed from the questions a space already has: ready at once, and free. */
+export function useCreateMix(spaceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (count: number) =>
+      unwrap(
+        await api.POST("/api/spaces/{space_id}/mixes", {
+          params: { path: { space_id: spaceId } },
+          body: { count },
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.space(spaceId) }),
+  });
+}
+
 export function usePracticeSet(id: string) {
   return useQuery({
     queryKey: keys.set(id),

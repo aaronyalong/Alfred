@@ -19,7 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from alfred import jobs, uploads
+from alfred import jobs, mix, uploads
 from alfred.api.schemas import (
     AnswerOut,
     AttemptIn,
@@ -31,6 +31,7 @@ from alfred.api.schemas import (
     ImportIn,
     ImportOut,
     InterviewOut,
+    MixIn,
     MultipleChoiceOut,
     PageOut,
     QuestionOut,
@@ -337,6 +338,18 @@ def create_set(space_id: uuid.UUID, body: SetIn, db: Db) -> SetSummary:
     jobs.enqueue(db, JobKind.GENERATE_SET, record.id)
     db.commit()
     return SetSummary(**_set_summary(record, 0, 0))
+
+
+@router.post("/spaces/{space_id}/mixes", status_code=status.HTTP_201_CREATED)
+def create_mix(space_id: uuid.UUID, body: MixIn, db: Db) -> SetSummary:
+    """A set from the questions the space already has: the ones answered wrong first, then
+    new ones across its documents. Free: nothing is written, so it is ready at once."""
+    space = _get(db, Space, space_id)
+    record = mix.make_mix(db, space, body.count)
+    if record is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "There are no quiz questions to mix yet.")
+    db.commit()
+    return SetSummary(**_set_summary(record, len(record.questions), 0))
 
 
 def _default_name(documents: list[DocumentRecord]) -> str:

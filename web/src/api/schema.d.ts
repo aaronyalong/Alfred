@@ -141,6 +141,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/spaces/{space_id}/mixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Mix
+         * @description A set from the questions the space already has: the ones answered wrong first, then
+         *     new ones across its documents. Free: nothing is written, so it is ready at once.
+         */
+        post: operations["create_mix_api_spaces__space_id__mixes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sets/{set_id}": {
         parameters: {
             query?: never;
@@ -441,6 +462,14 @@ export interface components {
             flagged: boolean;
             last_rating: components["schemas"]["Rating"] | null;
         };
+        /** MixIn */
+        MixIn: {
+            /**
+             * Count
+             * @default 10
+             */
+            count: number;
+        };
         /** MultipleChoiceOut */
         MultipleChoiceOut: {
             /**
@@ -581,7 +610,7 @@ export interface components {
          * @description Who wrote a set's questions.
          * @enum {string}
          */
-        SetOrigin: "generated" | "bank";
+        SetOrigin: "generated" | "bank" | "mix";
         /**
          * SetStatus
          * @enum {string}
@@ -1003,6 +1032,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_mix_api_spaces__space_id__mixes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
