@@ -1597,3 +1597,469 @@ details ul {
   width: 120px;
   flex: none;
 }
+
+/* --- Home: Alfred in the middle, the plan's cards around it --- */
+
+.hub {
+  position: relative;
+  display: grid;
+  gap: 24px;
+  align-items: center;
+  padding: 4px 0 12px;
+}
+
+.hub-links {
+  display: none;
+}
+
+.hub-side {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.hub-center {
+  order: -1;
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .hub-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (min-width: 1000px) {
+  .hub {
+    grid-template-columns: 280px minmax(0, 1fr) 280px;
+  }
+
+  .hub-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hub-center {
+    order: 0;
+  }
+
+  .hub-links {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+}
+
+.hub-card {
+  padding: 22px;
+  background: rgba(18, 26, 23, 0.92);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hub-card-title {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.bubble-focus {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.hotkey {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--muted);
+}
+
+.button-primary .hotkey {
+  background: #d5e1db;
+  color: var(--bg);
+}
+
+.hero-actions .button {
+  gap: 10px;
+}
+
+/* The ring: questions right, an arc per track. */
+
+.ring-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 18px;
+}
+
+.ring {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  flex: none;
+}
+
+.ring svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ring-track,
+.ring-arc {
+  fill: none;
+  stroke-width: 16;
+}
+
+.ring-track {
+  stroke: var(--line-soft);
+}
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.ring-number {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.ring-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.legend {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.legend-dot-plain {
+  background: var(--line-strong);
+}
+
+/* Activity: the last 30 days as a waveform, like Alfred's voice, then this week day by day. */
+
+.pulse {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 46px;
+}
+
+.pulse-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+
+.pulse-on {
+  min-height: 8px;
+  background: linear-gradient(var(--brand), rgba(43, 214, 154, 0.45));
+}
+
+.week {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.week-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+}
+
+.week-on {
+  border-color: var(--brand);
+  background: var(--brand);
+  box-shadow: 0 0 10px rgba(43, 214, 154, 0.35);
+}
+
+.week [aria-current] .week-dot:not(.week-on) {
+  border-style: dashed;
+  border-color: var(--brand);
+}
+
+.week-letter {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.week [aria-current] .week-letter {
+  color: var(--ink);
+}
+
+/* Text for screen readers only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stats {
+  display: flex;
+  gap: 22px;
+}
+
+.stat-number {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 24px;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* A step of the plan as a card. */
+
+.step-card {
+  gap: 10px;
+}
+
+.step-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--brand);
+}
+
+.step-title {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.step-reason {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.code-peek {
+  margin: 0 -22px;
+  padding: 12px 22px;
+  background: var(--sunk);
+  border-block: 1px solid var(--line-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.step-coding .step-eyebrow {
+  color: var(--wait);
+}
+
+.step-coding .step-action {
+  background: var(--wait);
+  border-color: var(--wait);
+  color: #1a1304;
+  font-weight: 700;
+}
+
+.step-mock {
+  background: var(--lilac);
+  border-color: var(--lilac);
+  color: #140f26;
+}
+
+.step-mock .step-eyebrow,
+.step-mock .step-reason {
+  color: #1f1740;
+}
+
+.step-mock .step-action {
+  background: #0a0f0d;
+  border-color: #0a0f0d;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.step-mock .pill-good {
+  background: rgba(10, 15, 13, 0.85);
+}
+
+.step-mock :focus-visible {
+  outline-color: #0a0f0d;
+}
+
+.step-action:hover {
+  filter: brightness(1.08);
+}
+
+/* Below the hub. */
+
+.home-panels {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 860px) {
+  .home-panels {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+  }
+}
+
+.panel {
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel h2 {
+  font-size: 20px;
+}
+
+.panel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.mini-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.mini-card:hover,
+.weak-chip:hover {
+  border-color: var(--brand);
+  color: var(--ink);
+}
+
+.mini-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.prep-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.prep-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.prep-row:first-child {
+  border-top: 0;
+}
+
+.prep-row:hover .prep-name {
+  color: var(--brand);
+}
+
+.prep-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.weak-spots {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.weak-spots p {
+  margin: 0;
+}
+
+.weak-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.weak-score {
+  font-size: 12px;
+  color: var(--bad);
+}

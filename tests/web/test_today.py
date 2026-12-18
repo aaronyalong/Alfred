@@ -32,7 +32,13 @@ def step(client: TestClient, kind: str, since: str = LONG_AGO) -> dict[str, Any]
 
 
 def test_with_nothing_loaded_there_is_no_plan(client: TestClient) -> None:
-    assert plan(client) == {"steps": [], "tracks": []}
+    assert plan(client) == {
+        "steps": [],
+        "tracks": [],
+        "weak_spots": [],
+        "activity": [0] * today.ACTIVITY_DAYS,
+        "streak": 0,
+    }
     assert client.get("/api/today").status_code == 200  # `since` is optional
 
 
@@ -50,6 +56,7 @@ def test_a_track_not_started_begins_with_its_first_topic(
         "space_id": space["id"],
         "target_id": bank(space, "Caching"),
         "problem_id": None,
+        "preview": None,
         "uses_credit": False,
         "done_today": False,
     }
@@ -116,6 +123,7 @@ def test_coding_suggests_the_problem_being_tried_until_it_is_solved(
     coding = step(client, "coding")
     assert coding and (coding["title"], coding["target_id"]) == ("Double it", double["id"])
     assert coding["reason"] == "Hashing, easy. 0 of 2 solved so far."
+    assert coding["preview"] == "def double(n):"
     assert coding["done_today"] is False
 
     def submit(problem: dict[str, Any], outcome: str, passed: int) -> None:
@@ -207,3 +215,45 @@ def test_an_about_you_round_is_started_then_retaken_until_it_is_strong(
 
     say("I used a VPC: a logically isolated section of the AWS cloud.")  # rated strong
     assert step(client, "round") is None
+
+
+def day_began(hours_from_now: int) -> str:
+    return (datetime.now(UTC) + timedelta(hours=hours_from_now)).isoformat()
+
+
+def test_activity_is_counted_per_day_and_a_streak_survives_until_a_day_is_missed(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    load(sessions, two_topics(track_dir))
+    space = drills(client)
+    assert plan(client)["streak"] == 0
+
+    answer(client, bank(space, "Caching"), {MISS: True})
+    answer(client, bank(space, "Basics"), {MISS: True})
+    now = plan(client, since=day_began(-12))
+    assert (now["activity"][-1], sum(now["activity"]), now["streak"]) == (2, 2, 1)
+
+    # Tomorrow, before any practice: yesterday still counts. A day later, the streak is gone.
+    tomorrow = plan(client, since=day_began(12))
+    assert (tomorrow["activity"][-2:], tomorrow["streak"]) == ([2, 0], 1)
+    assert plan(client, since=day_began(36))["streak"] == 0
+
+
+def test_weak_spots_are_the_topics_with_the_lowest_share_right(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    load(sessions, two_topics(track_dir))
+    space = drills(client)
+    assert plan(client)["weak_spots"] == []
+
+    answer(client, bank(space, "Caching"), {MISS: False, WRITES: True})
+    answer(client, bank(space, "Basics"), {MISS: False, WRITES: False})
+    spots = plan(client)["weak_spots"]
+    assert [(s["topic"], s["right"], s["answered"]) for s in spots] == [
+        ("Basics", 0, 2),
+        ("Caching", 1, 2),
+    ]
+    assert spots[0]["track"] == "System design" and spots[0]["space_id"] == space["id"]
+
+    answer(client, bank(space, "Basics"), {MISS: True, WRITES: True})
+    assert [s["topic"] for s in plan(client)["weak_spots"]] == ["Caching"]

@@ -10,6 +10,9 @@ Rules, not a model call, so the page is free and instant. At most one step of ea
    answers that could be stronger.
 
 Each step also says whether that kind of practice was already done today.
+
+For the home page, the same history also gives the weakest topics, what was done on each of
+the last days, and the streak: how many days in a row had any practice.
 """
 
 import uuid
@@ -45,6 +48,8 @@ from alfred.mock import Problem, Role, Stage
 from alfred.questions import Feedback, Rating
 
 MOCK_EVERY = timedelta(days=7)
+ACTIVITY_DAYS = 105  # 15 weeks, shown as a grid
+WEAK_SPOTS = 4
 
 
 class _Frozen(BaseModel):
@@ -67,6 +72,7 @@ class Step(_Frozen):
     space_id: uuid.UUID
     target_id: uuid.UUID | None = None  # the set, coding problem or interview to open
     problem_id: str | None = None  # mock: the problem to start
+    preview: str | None = None  # coding: the function to write, as its first line
     uses_credit: bool = False  # a model call, so API credit
     done_today: bool = False  # this kind of practice was already done today
 
@@ -93,9 +99,23 @@ class TrackProgress(_Frozen):
     mocks_done: int
 
 
+class WeakSpot(_Frozen):
+    """A topic whose latest answers include wrong ones."""
+
+    space_id: uuid.UUID
+    track: str
+    topic: str
+    answered: int
+    right: int
+
+
 class Today(_Frozen):
     steps: list[Step]
     tracks: list[TrackProgress]
+    weak_spots: list[WeakSpot]  # the weakest first
+    # Things done on each of the last ACTIVITY_DAYS days, oldest first; the last is today.
+    activity: list[int]
+    streak: int  # days in a row with any practice, up to ACTIVITY_DAYS
 
 
 def strengths(session: Session, space: Space) -> list[TopicStrength]:
@@ -135,7 +155,65 @@ def today(session: Session, since: datetime, at: datetime | None = None) -> Toda
     ]
     done = _done(session, since)
     steps = [s.model_copy(update={"done_today": done[_GROUP[s.kind]]}) for s in found if s]
-    return Today(steps=steps, tracks=[_progress(t, quiz[t.id]) for t in tracks])
+    activity = _activity(session, since)
+    return Today(
+        steps=steps,
+        tracks=[_progress(t, quiz[t.id]) for t in tracks],
+        weak_spots=_weak_spots(tracks, quiz),
+        activity=activity,
+        streak=_streak(activity),
+    )
+
+
+def _weak_spots(tracks: list[Space], quiz: dict[uuid.UUID, list[mix.Candidate]]) -> list[WeakSpot]:
+    """Topics with missed questions: the lowest share right first, then the most missed."""
+    spots = [
+        WeakSpot(
+            space_id=track.id,
+            track=track.name,
+            topic=document.name,
+            answered=strength.answered,
+            right=strength.right,
+        )
+        for track in tracks
+        for document, strength in zip(
+            track.documents, _strengths(track, quiz[track.id]), strict=True
+        )
+        if strength.right < strength.answered
+    ]
+    spots.sort(key=lambda s: (s.right / s.answered, s.right - s.answered))
+    return spots[:WEAK_SPOTS]
+
+
+def _activity(session: Session, since: datetime) -> list[int]:
+    """How much was practised on each of the last days, counted from when today began: quiz
+    sets handed in, code submitted, and answers in mock interviews and rounds."""
+    start = since - timedelta(days=ACTIVITY_DAYS - 1)
+    times = [
+        Attempt.created_at,
+        CodeSubmission.created_at,
+        MockTurn.created_at,
+        ResponseRecord.created_at,
+    ]
+    days = [0] * ACTIVITY_DAYS
+    for column in times:
+        query = select(column).where(column >= start)
+        if column is MockTurn.created_at:
+            query = query.where(MockTurn.role == Role.CANDIDATE)
+        for at in session.scalars(query):
+            days[min((at - start) // timedelta(days=1), ACTIVITY_DAYS - 1)] += 1
+    return days
+
+
+def _streak(activity: list[int]) -> int:
+    """Days in a row with practice, ending today, or yesterday if today has none yet."""
+    days = activity if activity[-1] else activity[:-1]
+    streak = 0
+    for count in reversed(days):
+        if not count:
+            break
+        streak += 1
+    return streak
 
 
 def _progress(track: Space, candidates: list[mix.Candidate]) -> TrackProgress:
@@ -253,6 +331,9 @@ def _coding_step(tracks: list[Space]) -> Step | None:
         else f"{what} {solved} of {len(problems)} solved so far.",
         space_id=record.space_id,
         target_id=record.id,
+        preview=next(
+            (line for line in problem.starter.splitlines() if line.startswith("def ")), None
+        ),
     )
 
 

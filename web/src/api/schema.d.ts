@@ -1146,6 +1146,8 @@ export interface components {
             target_id?: string | null;
             /** Problem Id */
             problem_id?: string | null;
+            /** Preview */
+            preview?: string | null;
             /**
              * Uses Credit
              * @default false
@@ -1196,6 +1198,12 @@ export interface components {
             steps: components["schemas"]["Step"][];
             /** Tracks */
             tracks: components["schemas"]["TrackProgress"][];
+            /** Weak Spots */
+            weak_spots: components["schemas"]["WeakSpot"][];
+            /** Activity */
+            activity: number[];
+            /** Streak */
+            streak: number;
         };
         /**
          * TopicStrength
@@ -1283,6 +1291,25 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WeakSpot
+         * @description A topic whose latest answers include wrong ones.
+         */
+        WeakSpot: {
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Track */
+            track: string;
+            /** Topic */
+            topic: string;
+            /** Answered */
+            answered: number;
+            /** Right */
+            right: number;
         };
     };
     responses: never;

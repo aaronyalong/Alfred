@@ -10,7 +10,7 @@ import { DrillsPage } from "./pages/DrillsPage";
 import { NewSetPage } from "./pages/NewSetPage";
 import { MockInterviewPage } from "./pages/MockInterviewPage";
 import { SetPage } from "./pages/SetPage";
-import { TodayPage } from "./pages/TodayPage";
+import { HomePage } from "./pages/HomePage";
 import { TrackPage } from "./pages/TrackPage";
 
 // The editor and its Python runner load only when a coding problem is opened.
@@ -20,10 +20,10 @@ const CodingPage = lazy(() =>
 
 export function App() {
   const { pathname } = useLocation();
-  // Today is the home page. Courses covers every course's pages and, as before, quiz sets.
+  // Courses covers every course's pages and, as before, quiz sets.
   const section =
     pathname === "/"
-      ? "today"
+      ? "home"
       : pathname.startsWith("/about-you")
         ? "about-you"
         : ["/drills", "/mock", "/coding"].some((prefix) => pathname.startsWith(prefix))
@@ -39,8 +39,8 @@ export function App() {
             alfred
           </Link>
           <nav aria-label="Main" className="nav">
-            <Link to="/" className="nav-link" aria-current={current("today")}>
-              Today
+            <Link to="/" className="nav-link" aria-current={current("home")}>
+              Home
             </Link>
             <Link to="/courses" className="nav-link" aria-current={current("courses")}>
               Courses
@@ -56,7 +56,7 @@ export function App() {
       </header>
       <main className="main">
         <Routes>
-          <Route path="/" element={<TodayPage />} />
+          <Route path="/" element={<HomePage />} />
           <Route path="/today" element={<Navigate to="/" replace />} />
           <Route path="/courses" element={<CoursesPage />} />
           <Route path="/courses/:courseId" element={<CoursePage />} />

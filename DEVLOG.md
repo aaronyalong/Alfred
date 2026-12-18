@@ -4,10 +4,44 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-17: Home: Alfred in the middle
+
+The first home page built on the plan below was a plain list of steps. It had lost the
+approved Night shift design, where Alfred is the hub and everything else sits around it, so
+it was rebuilt to match that mockup, with real data.
+
+- **Center:** the animated core, a greeting that says where today stands ("1 down, 2 to
+  go"), the step to start with and why, and the plan as numbered buttons. Pressing 1, 2 or 3
+  opens that step.
+- **Left:** a ring of questions right, split by track, and an activity card: the last 30
+  days as a waveform (a bar per day, taller for more practice), this week day by day, then
+  the streak, questions answered and share right. The first version was a grid of squares
+  like GitHub's; it was swapped for the waveform, which is Alfred's own motif.
+- **Right:** the plan's other steps as cards. The coding card shows the function to write;
+  the mock interview card is the lilac one. With fewer than two such steps, the questions
+  get a card too.
+- **Below:** courses, the interview prep tracks, and weak spots.
+
+**New on `GET /api/today`** (`alfred/today.py`), all from the history, no model call:
+- `activity`: practice per day for 105 days (the page shows the last 30), counted from
+  quiz answers, code submissions, mock interview turns and About you answers. Days are the
+  user's, since the page sends their local midnight.
+- `streak`: days in a row with practice, ending today. A day with nothing yet doesn't break
+  it until the day is over.
+- `weak_spots`: the four topics with the lowest share right, among topics with a miss.
+- `preview` on a coding step: the starter's `def` line.
+
+**Left out of the mockup, since nothing sits behind them yet:** the Ask Alfred bar, the mic,
+search, the Upload button, and "due" counts (those need spaced repetition, Phase 6). The
+ring shows questions right instead of due.
+
+---
+
 ## 2026-12-17: Today: a daily plan from the history
 
-Interview prep now has five kinds of practice, and nothing said which to do next. The Today
-page, now the home page, does: a short plan, then each track's progress.
+Interview prep now has five kinds of practice, and nothing said which to do next. The home
+page does: a short plan, then each track's progress. (Its look changed the same day; see
+the entry above.)
 
 **The plan is rules, not a model call** (`alfred/today.py`), so it is free and instant. At
 most one step of each kind:
@@ -37,12 +71,12 @@ with answers to a mixed copy counting toward the original.
 - Each topic on a track page shows a bar and "5 of 9 right · 2 to win back", once it has an
   answer.
 
-**Navigation:** Today · Courses · Interview prep · About you. "Drills" is now called
+**Navigation:** Home · Courses · Interview prep · About you. "Drills" is now called
 "Interview prep", since the tracks hold coding problems and mock interviews too; its page
-lists what each track has and links to About you. Today is the home page (`/`), and the
+lists what each track has and links to About you. The plan is the home page (`/`), and the
 courses list moved to `/courses`; the other addresses are unchanged.
 
-**Not built:** a streak; a daily set across all tracks; real spaced repetition (Phase 6).
+**Not built:** a daily set across all tracks; real spaced repetition (Phase 6).
 The rules are the roadmap's "rule-based first" suggestion engine; a model could word the
 plan later, but there's no reason yet.
 

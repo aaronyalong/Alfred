@@ -20,8 +20,8 @@ export function DrillsPage() {
       <AlfredSays tone="lit">
         <p className="alfred-line">
           Each topic has notes to read and a question bank to practice, free. Some tracks also have
-          coding problems and mock interviews. Not sure where to start? <Link to="/">Today</Link>{" "}
-          picks for you.
+          coding problems and mock interviews. Not sure where to start? <Link to="/">Home</Link> has
+          today's plan.
         </p>
       </AlfredSays>
 

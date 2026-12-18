@@ -18,27 +18,27 @@ function renderApp(path: string) {
 }
 
 const routes = {
-  "GET /api/today": () => ({ steps: [], tracks: [] }),
+  "GET /api/today": () => ({ steps: [], tracks: [], weak_spots: [], activity: [], streak: 0 }),
   "GET /api/spaces": () => [],
 };
 
-test("Today is the home page, and courses have their own", async () => {
+test("Alfred's hub is the home page, and courses have their own", async () => {
   const user = userEvent.setup();
   serve(routes);
   renderApp("/");
 
-  expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+  expect(await screen.findByText("There's nothing to practise yet.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 
   await user.click(screen.getByRole("link", { name: "Courses" }));
   expect(await screen.findByRole("button", { name: "+ New course" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Courses" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
+  expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
 });
 
 test("the old Today address still works", async () => {
   serve(routes);
   renderApp("/today");
-  expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+  expect(await screen.findByText("There's nothing to practise yet.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 });
