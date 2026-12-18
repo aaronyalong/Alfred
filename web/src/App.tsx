@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { Link, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { LogoMark } from "./components/Logo";
 import { Loading } from "./components/Status";
@@ -20,14 +20,15 @@ const CodingPage = lazy(() =>
 
 export function App() {
   const { pathname } = useLocation();
-  // Courses covers the home page and every course's pages.
-  const section = pathname.startsWith("/about-you")
-    ? "about-you"
-    : pathname.startsWith("/today")
+  // Today is the home page. Courses covers every course's pages and, as before, quiz sets.
+  const section =
+    pathname === "/"
       ? "today"
-      : ["/drills", "/mock", "/coding"].some((prefix) => pathname.startsWith(prefix))
-        ? "drills"
-        : "courses";
+      : pathname.startsWith("/about-you")
+        ? "about-you"
+        : ["/drills", "/mock", "/coding"].some((prefix) => pathname.startsWith(prefix))
+          ? "drills"
+          : "courses";
   const current = (name: typeof section) => (section === name ? "page" : undefined);
   return (
     <>
@@ -38,10 +39,10 @@ export function App() {
             alfred
           </Link>
           <nav aria-label="Main" className="nav">
-            <Link to="/today" className="nav-link" aria-current={current("today")}>
+            <Link to="/" className="nav-link" aria-current={current("today")}>
               Today
             </Link>
-            <Link to="/" className="nav-link" aria-current={current("courses")}>
+            <Link to="/courses" className="nav-link" aria-current={current("courses")}>
               Courses
             </Link>
             <Link to="/drills" className="nav-link" aria-current={current("drills")}>
@@ -55,10 +56,11 @@ export function App() {
       </header>
       <main className="main">
         <Routes>
-          <Route path="/" element={<CoursesPage />} />
+          <Route path="/" element={<TodayPage />} />
+          <Route path="/today" element={<Navigate to="/" replace />} />
+          <Route path="/courses" element={<CoursesPage />} />
           <Route path="/courses/:courseId" element={<CoursePage />} />
           <Route path="/courses/:courseId/new" element={<NewSetPage />} />
-          <Route path="/today" element={<TodayPage />} />
           <Route path="/drills" element={<DrillsPage />} />
           <Route path="/drills/:trackId" element={<TrackPage />} />
           <Route path="/about-you" element={<AboutYouPage />} />

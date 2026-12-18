@@ -7,7 +7,7 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 ## 2026-12-17: Today: a daily plan from the history
 
 Interview prep now has five kinds of practice, and nothing said which to do next. The Today
-page (`/today`) does: a short plan, then each track's progress.
+page, now the home page, does: a short plan, then each track's progress.
 
 **The plan is rules, not a model call** (`alfred/today.py`), so it is free and instant. At
 most one step of each kind:
@@ -39,8 +39,8 @@ with answers to a mixed copy counting toward the original.
 
 **Navigation:** Today · Courses · Interview prep · About you. "Drills" is now called
 "Interview prep", since the tracks hold coding problems and mock interviews too; its page
-lists what each track has and links to About you. The addresses are unchanged, and the home
-page is still Courses.
+lists what each track has and links to About you. Today is the home page (`/`), and the
+courses list moved to `/courses`; the other addresses are unchanged.
 
 **Not built:** a streak; a daily set across all tracks; real spaced repetition (Phase 6).
 The rules are the roadmap's "rule-based first" suggestion engine; a model could word the

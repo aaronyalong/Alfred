@@ -8,7 +8,7 @@ import { AlfredCore } from "../components/Alfred";
 import { ErrorNote, Loading } from "../components/Status";
 import { plural } from "../quiz";
 
-/** Home: Alfred in the middle, saying what to do next, then the courses. */
+/** Courses: Alfred in the middle, saying what to do next, then the courses. */
 export function CoursesPage() {
   const courses = useSpaces("course");
   const [adding, setAdding] = useState(false);

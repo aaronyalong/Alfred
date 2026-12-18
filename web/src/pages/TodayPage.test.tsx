@@ -61,9 +61,9 @@ function renderToday() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/today"]}>
+      <MemoryRouter initialEntries={["/"]}>
         <Routes>
-          <Route path="/today" element={<TodayPage />} />
+          <Route path="/" element={<TodayPage />} />
           <Route path="/sets/:setId" element={<p>Set page</p>} />
           <Route path="/coding/:problemId" element={<p>Coding page</p>} />
           <Route path="/mock/:interviewId" element={<p>Mock page</p>} />

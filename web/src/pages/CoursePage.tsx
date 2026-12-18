@@ -21,7 +21,7 @@ export function CoursePage() {
     <div className="stack">
       <div>
         <nav aria-label="Breadcrumb" className="breadcrumb">
-          <Link to="/">Courses</Link> / {name}
+          <Link to="/courses">Courses</Link> / {name}
         </nav>
         <h1>{name}</h1>
         <p className="subtitle">
@@ -76,7 +76,8 @@ function DeleteCourse({ courseId, name }: { courseId: string; name: string }) {
 
   function confirmAndDelete() {
     const question = `Delete "${name}" with all its documents, practice sets and results?`;
-    if (window.confirm(question)) remove.mutate(courseId, { onSuccess: () => navigate("/") });
+    if (window.confirm(question))
+      remove.mutate(courseId, { onSuccess: () => navigate("/courses") });
   }
 
   return (

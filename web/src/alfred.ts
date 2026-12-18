@@ -17,7 +17,7 @@ export function greeting(hour: number): string {
   return "Good evening";
 }
 
-/** The home page: where to go next across all courses. */
+/** The courses page: where to go next across all courses. */
 export function homeSuggestion(courses: SpaceSummary[]): Suggestion {
   if (courses.length === 0) {
     return {

@@ -50,8 +50,8 @@ export function NewSetPage() {
     <form className="stack narrow" onSubmit={submit}>
       <div>
         <nav aria-label="Breadcrumb" className="breadcrumb">
-          <Link to="/">Courses</Link> / <Link to={`/courses/${courseId}`}>{course.data.name}</Link>{" "}
-          / New practice set
+          <Link to="/courses">Courses</Link> /{" "}
+          <Link to={`/courses/${courseId}`}>{course.data.name}</Link> / New practice set
         </nav>
         <h1>New practice set</h1>
       </div>
