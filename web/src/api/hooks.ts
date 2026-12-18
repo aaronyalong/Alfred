@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "./client";
 import { isBusy } from "../mock";
+import { dayStart } from "../today";
 import type {
   Given,
   ImportIn,
@@ -25,6 +26,7 @@ const keys = {
   response: (id: string) => ["responses", id] as const,
   mock: (id: string) => ["mock-interviews", id] as const,
   coding: (id: string) => ["coding", id] as const,
+  today: ["today"] as const,
 };
 
 export function isWorking(space: SpaceDetail): boolean {
@@ -329,5 +331,17 @@ export function useSubmitCode(id: string, spaceId: string) {
         client.invalidateQueries({ queryKey: keys.coding(id) }),
         client.invalidateQueries({ queryKey: keys.space(spaceId) }),
       ]),
+  });
+}
+
+// --- Today ----------------------------------------------------------------------------------
+
+/** The interview-prep plan, and each track's progress. Fetched again on every visit, so it
+ * follows whatever was just practised. */
+export function useToday() {
+  return useQuery({
+    queryKey: keys.today,
+    queryFn: async () =>
+      unwrap(await api.GET("/api/today", { params: { query: { since: dayStart() } } })),
   });
 }

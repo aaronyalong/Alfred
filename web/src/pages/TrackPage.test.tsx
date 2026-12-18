@@ -50,6 +50,7 @@ const track: SpaceDetail = {
   problems: [],
   mock_interviews: [],
   coding: [],
+  strengths: [],
   documents: [notes("d1", "Retrieval-augmented generation"), notes("d2", "Evals")],
   sets: [
     { ...bank("b1", "d1", "Retrieval-augmented generation"), last_score: { correct: 7, total: 9 } },
@@ -253,4 +254,20 @@ test("coding problems are listed by pattern, with what's solved", async () => {
   expect(screen.getByText("Topological sort · Medium")).toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: "Solve: Build order" }));
   expect(await screen.findByText("Coding page")).toBeInTheDocument();
+});
+
+test("a topic shows how its questions stand, once some are answered", async () => {
+  serve({
+    "GET /api/spaces/t1": () => ({
+      ...track,
+      strengths: [
+        { document_id: track.documents[0]!.id, questions: 9, answered: 7, right: 5 },
+        { document_id: track.documents[1]!.id, questions: 9, answered: 0, right: 0 },
+      ],
+    }),
+  });
+  renderTrack();
+
+  expect(await screen.findByText("5 of 9 right · 2 to win back")).toBeInTheDocument();
+  expect(screen.getAllByText(/of 9 right/)).toHaveLength(1); // nothing for the untouched topic
 });

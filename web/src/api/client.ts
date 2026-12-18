@@ -42,6 +42,11 @@ export type Case = Schemas["Case"];
 export type Outcome = Schemas["Outcome"];
 export type SubmissionIn = Schemas["SubmissionIn"];
 export type SubmissionOut = Schemas["SubmissionOut"];
+export type Today = Schemas["Today"];
+export type Step = Schemas["Step"];
+export type StepKind = Schemas["StepKind"];
+export type TrackProgress = Schemas["TrackProgress"];
+export type TopicStrength = Schemas["TopicStrength"];
 
 // The API is served from the same origin as the page (the dev server forwards /api to it).
 export const api = createClient<paths>({

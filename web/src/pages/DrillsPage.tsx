@@ -1,41 +1,61 @@
 import { Link } from "react-router-dom";
 
-import { useSpaces } from "../api/hooks";
+import { useToday } from "../api/hooks";
 import { AlfredSays } from "../components/Alfred";
+import { Meter } from "../components/Meter";
 import { Loading } from "../components/Status";
-import { plural } from "../quiz";
+import { describeTrack, progressLines } from "../today";
 
-/** Interview prep drills: the built-in tracks. */
+/** Interview prep: the built-in tracks with what each holds and how far along it is, and the
+ * way to "About you". */
 export function DrillsPage() {
-  const tracks = useSpaces("drills");
+  const today = useToday();
 
   return (
     <div className="stack">
       <div>
-        <h1>Drills</h1>
-        <p className="subtitle">Concepts interviewers ask about, topic by topic</p>
+        <h1>Interview prep</h1>
+        <p className="subtitle">Concepts, coding problems and mock interviews, track by track</p>
       </div>
       <AlfredSays tone="lit">
         <p className="alfred-line">
-          Each topic has notes to read and a question bank to practice, free. When you've learned
-          the bank, I can write new questions from the same notes.
+          Each topic has notes to read and a question bank to practice, free. Some tracks also have
+          coding problems and mock interviews. Not sure where to start?{" "}
+          <Link to="/today">Today</Link> picks for you.
         </p>
       </AlfredSays>
 
-      {!tracks.data ? (
-        <Loading error={tracks.error} />
-      ) : tracks.data.length === 0 ? (
+      {!today.data ? (
+        <Loading error={today.error} />
+      ) : today.data.tracks.length === 0 ? (
         <p className="muted">
-          No drills are loaded. Run <code>alfred drills</code> to load them.
+          No interview prep is loaded. Run <code>alfred drills</code> to load it.
         </p>
       ) : (
         <div className="course-grid">
-          {tracks.data.map((track) => (
+          {today.data.tracks.map((track) => (
             <Link key={track.id} to={`/drills/${track.id}`} className="card course-card">
-              <span className="course-name">{track.name}</span>
-              <span className="course-meta">{plural(track.documents, "topic")}</span>
+              <span className="stack-tight">
+                <span className="course-name">{track.name}</span>
+                <span className="course-meta">{describeTrack(track)}</span>
+              </span>
+              <span className="stack-tight">
+                <Meter right={track.right} answered={track.answered} total={track.questions} />
+                <span className="course-meta progress-lines">
+                  {progressLines(track).map((line) => (
+                    <span key={line}>{line}</span>
+                  ))}
+                </span>
+              </span>
             </Link>
           ))}
+          <Link to="/about-you" className="card course-card">
+            <span className="stack-tight">
+              <span className="course-name">About you</span>
+              <span className="course-meta">Questions about your own work</span>
+            </span>
+            <span className="course-meta">Interview rounds built from your own material</span>
+          </Link>
         </div>
       )}
     </div>

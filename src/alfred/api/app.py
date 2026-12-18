@@ -6,6 +6,7 @@ There are no accounts yet, so run it on localhost only.
 
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -19,7 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from alfred import jobs, mix, uploads
+from alfred import jobs, mix, today, uploads
 from alfred.api.schemas import (
     AnswerOut,
     AttemptIn,
@@ -232,6 +233,7 @@ def get_space(space_id: uuid.UUID, db: Db) -> SpaceDetail:
         problems=[ProblemOut(id=p.id, title=p.title, prompt=p.prompt) for p in _problems(space)],
         mock_interviews=[MockSummary(**_mock_summary(m)) for m in space.mock_interviews],
         coding=[CodingSummary(**_coding_summary(p)) for p in space.coding_problems],
+        strengths=today.strengths(db, space) if space.kind is SpaceKind.DRILLS else [],
     )
 
 
@@ -245,6 +247,20 @@ def delete_space(space_id: uuid.UUID, db: Db, request: Request) -> None:
     db.commit()
     for document_id in document_ids:  # uploads still waiting to be parsed
         uploads.discard(request.app.state.upload_dir, document_id)
+
+
+# --- Today ---------------------------------------------------------------------------------------
+
+
+@router.get("/today")
+def get_today(db: Db, since: datetime | None = None) -> today.Today:
+    """The interview-prep plan for today, and each track's progress. `since` is when the
+    user's day began (their local midnight); without it, midnight UTC."""
+    if since is None:
+        since = now().replace(hour=0, minute=0, second=0, microsecond=0)
+    elif since.tzinfo is None:
+        since = since.replace(tzinfo=UTC)
+    return today.today(db, since)
 
 
 # --- Mock interviews ---------------------------------------------------------------------------

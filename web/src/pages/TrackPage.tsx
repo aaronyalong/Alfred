@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import type { CodingSummary, MockSummary, ProblemOut } from "../api/client";
+import type { CodingSummary, MockSummary, ProblemOut, TopicStrength } from "../api/client";
 import { useCreateMix, useCreateSet, useSpace, useStartMock } from "../api/hooks";
 import { byPattern, describeProblem, solvedLine } from "../coding";
 import { AlfredSays } from "../components/Alfred";
 import { Preview } from "../components/Documents";
+import { Meter } from "../components/Meter";
 import { SetList } from "../components/Sets";
 import { ErrorNote, Loading } from "../components/Status";
 import {
@@ -21,6 +22,7 @@ import {
 } from "../drills";
 import { MOCK_COST, STAGES, describeMock } from "../mock";
 import { plural } from "../quiz";
+import { describeStrength } from "../today";
 
 const SOURCE_KEY = "alfred.questionSource";
 
@@ -56,7 +58,7 @@ export function TrackPage() {
     <div className="stack">
       <div>
         <nav aria-label="Breadcrumb" className="breadcrumb">
-          <Link to="/drills">Drills</Link> / {track.data.name}
+          <Link to="/drills">Interview prep</Link> / {track.data.name}
         </nav>
         <h1>{track.data.name}</h1>
         <p className="subtitle">
@@ -102,6 +104,7 @@ export function TrackPage() {
               key={row.notes.id}
               trackId={trackId}
               row={row}
+              strength={track.data.strengths.find((s) => s.document_id === row.notes.id)}
               source={source}
               reading={row.notes.id === reading}
               onToggleNotes={() => setReading(row.notes.id === reading ? null : row.notes.id)}
@@ -277,18 +280,21 @@ function MixLine({ trackId }: { trackId: string }) {
 function TopicLine({
   trackId,
   row,
+  strength,
   source,
   reading,
   onToggleNotes,
 }: {
   trackId: string;
   row: TopicRow;
+  strength: TopicStrength | undefined;
   source: QuestionSource;
   reading: boolean;
   onToggleNotes: () => void;
 }) {
   const create = useCreateSet(trackId);
   const navigate = useNavigate();
+  const known = describeStrength(strength);
 
   function writeNew() {
     create.mutate(
@@ -302,6 +308,12 @@ function TopicLine({
       <div className="list-main">
         <span className="list-title">{row.notes.name}</span>
         <span className="small muted mono">{describeTopic(row)}</span>
+        {strength && known && (
+          <span className="topic-strength small muted mono">
+            <Meter right={strength.right} answered={strength.answered} total={strength.questions} />
+            {known}
+          </span>
+        )}
         <ErrorNote error={create.error} />
       </div>
       <div className="list-side">

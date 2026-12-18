@@ -4,6 +4,50 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-17: Today: a daily plan from the history
+
+Interview prep now has five kinds of practice, and nothing said which to do next. The Today
+page (`/today`) does: a short plan, then each track's progress.
+
+**The plan is rules, not a model call** (`alfred/today.py`), so it is free and instant. At
+most one step of each kind:
+- **Questions:** a mixed set in the track with the most missed questions. With none missed,
+  a mixed set in a track that is under way; then the first topic of a track not started;
+  then a refresher of what was answered longest ago.
+- **Coding:** the problem last tried and not solved; else the next one never tried.
+- **A mock interview:** one started in the last week and not finished; else a new one, if
+  none was started in the last week. The new one comes from the track with the fewest
+  interviews, on its problem taken least. An unfinished interview older than a week is
+  treated as abandoned, so it isn't suggested forever.
+- **"About you":** a round under way; else one not started; else the round with the most
+  answers not yet rated strong.
+
+Each step says why it was picked, in numbers from the history ("3 questions you missed last
+time come back first"), and what it costs. Only the mock interview and the round use API
+credit, and the page says so on those rows.
+
+**"Done today" is per kind of practice.** The page sends the user's local midnight, since the
+server doesn't know their time zone. A step whose kind was already practised since then
+shows "Done today" and offers another.
+
+**Progress comes from the same history as mixed sets:** the latest answer to each question,
+with answers to a mixed copy counting toward the original.
+- Each track shows questions right out of all, coding problems solved and mock interviews
+  done, on Today and on the interview prep page.
+- Each topic on a track page shows a bar and "5 of 9 right · 2 to win back", once it has an
+  answer.
+
+**Navigation:** Today · Courses · Interview prep · About you. "Drills" is now called
+"Interview prep", since the tracks hold coding problems and mock interviews too; its page
+lists what each track has and links to About you. The addresses are unchanged, and the home
+page is still Courses.
+
+**Not built:** a streak; a daily set across all tracks; real spaced repetition (Phase 6).
+The rules are the roadmap's "rule-based first" suggestion engine; a model could word the
+plan later, but there's no reason yet.
+
+---
+
 ## 2026-12-16: Coding problems, run in the browser
 
 Slice 2 of Phase 7: LeetCode-style practice. You write Python in an editor on the page, run it

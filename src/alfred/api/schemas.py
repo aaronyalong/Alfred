@@ -32,6 +32,7 @@ from alfred.imports import github_user, website_url
 from alfred.ingest import SourceFormat, Unit
 from alfred.mock import Role, Scorecard, Stage
 from alfred.questions import Bloom, InterviewKind, Rating
+from alfred.today import TopicStrength
 
 MAX_QUESTIONS = 50
 
@@ -172,6 +173,7 @@ class SpaceDetail(BaseModel):
     problems: list[ProblemOut]  # drills only: mock interview problems
     mock_interviews: list[MockSummary]
     coding: list[CodingSummary]  # drills only: coding problems
+    strengths: list[TopicStrength]  # drills only: per topic, how its questions stand
 
 
 class MockIn(_In):

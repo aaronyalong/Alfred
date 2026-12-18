@@ -1285,6 +1285,17 @@ details ul {
     font-size: 32px;
   }
 
+  /* Four nav items on one line. */
+  .nav {
+    gap: 2px;
+  }
+
+  .nav-link {
+    padding: 8px 9px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
   .import-fields {
     grid-template-columns: 1fr;
   }
@@ -1549,4 +1560,40 @@ details ul {
 .case-detail dd {
   margin: 0;
   min-width: 0;
+}
+
+/* --- Today and progress --- */
+
+.meter {
+  display: flex;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+
+.meter-right {
+  background: var(--good);
+}
+
+.meter-wrong {
+  background: var(--bad);
+}
+
+.progress-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.topic-strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.topic-strength .meter {
+  width: 120px;
+  flex: none;
 }

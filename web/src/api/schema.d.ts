@@ -63,6 +63,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Today
+         * @description The interview-prep plan for today, and each track's progress. `since` is when the
+         *     user's day began (their local midnight); without it, midnight UTC.
+         */
+        get: operations["get_today_api_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/spaces/{space_id}/mock-interviews": {
         parameters: {
             query?: never;
@@ -1053,6 +1074,8 @@ export interface components {
             mock_interviews: components["schemas"]["MockSummary"][];
             /** Coding */
             coding: components["schemas"]["CodingSummary"][];
+            /** Strengths */
+            strengths: components["schemas"]["TopicStrength"][];
         };
         /** SpaceIn */
         SpaceIn: {
@@ -1107,6 +1130,38 @@ export interface components {
             /** To Improve */
             to_improve: string[];
         };
+        /** Step */
+        Step: {
+            kind: components["schemas"]["StepKind"];
+            /** Title */
+            title: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Target Id */
+            target_id?: string | null;
+            /** Problem Id */
+            problem_id?: string | null;
+            /**
+             * Uses Credit
+             * @default false
+             */
+            uses_credit: boolean;
+            /**
+             * Done Today
+             * @default false
+             */
+            done_today: boolean;
+        };
+        /**
+         * StepKind
+         * @enum {string}
+         */
+        StepKind: "mix" | "topic" | "coding" | "mock" | "continue_mock" | "round";
         /** SubmissionIn */
         SubmissionIn: {
             /** Code */
@@ -1134,6 +1189,56 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** Today */
+        Today: {
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+            /** Tracks */
+            tracks: components["schemas"]["TrackProgress"][];
+        };
+        /**
+         * TopicStrength
+         * @description How a topic's questions stand, by the latest answer to each.
+         */
+        TopicStrength: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Questions */
+            questions: number;
+            /** Answered */
+            answered: number;
+            /** Right */
+            right: number;
+        };
+        /** TrackProgress */
+        TrackProgress: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Topics */
+            topics: number;
+            /** Questions */
+            questions: number;
+            /** Answered */
+            answered: number;
+            /** Right */
+            right: number;
+            /** Coding */
+            coding: number;
+            /** Coding Solved */
+            coding_solved: number;
+            /** Mock Problems */
+            mock_problems: number;
+            /** Mocks Done */
+            mocks_done: number;
         };
         /** TrueFalseOut */
         TrueFalseOut: {
@@ -1322,6 +1427,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_today_api_today_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Today"];
+                };
             };
             /** @description Validation Error */
             422: {

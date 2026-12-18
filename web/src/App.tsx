@@ -10,6 +10,7 @@ import { DrillsPage } from "./pages/DrillsPage";
 import { NewSetPage } from "./pages/NewSetPage";
 import { MockInterviewPage } from "./pages/MockInterviewPage";
 import { SetPage } from "./pages/SetPage";
+import { TodayPage } from "./pages/TodayPage";
 import { TrackPage } from "./pages/TrackPage";
 
 // The editor and its Python runner load only when a coding problem is opened.
@@ -22,9 +23,11 @@ export function App() {
   // Courses covers the home page and every course's pages.
   const section = pathname.startsWith("/about-you")
     ? "about-you"
-    : ["/drills", "/mock", "/coding"].some((prefix) => pathname.startsWith(prefix))
-      ? "drills"
-      : "courses";
+    : pathname.startsWith("/today")
+      ? "today"
+      : ["/drills", "/mock", "/coding"].some((prefix) => pathname.startsWith(prefix))
+        ? "drills"
+        : "courses";
   const current = (name: typeof section) => (section === name ? "page" : undefined);
   return (
     <>
@@ -35,11 +38,14 @@ export function App() {
             alfred
           </Link>
           <nav aria-label="Main" className="nav">
+            <Link to="/today" className="nav-link" aria-current={current("today")}>
+              Today
+            </Link>
             <Link to="/" className="nav-link" aria-current={current("courses")}>
               Courses
             </Link>
             <Link to="/drills" className="nav-link" aria-current={current("drills")}>
-              Drills
+              Interview prep
             </Link>
             <Link to="/about-you" className="nav-link" aria-current={current("about-you")}>
               About you
@@ -52,6 +58,7 @@ export function App() {
           <Route path="/" element={<CoursesPage />} />
           <Route path="/courses/:courseId" element={<CoursePage />} />
           <Route path="/courses/:courseId/new" element={<NewSetPage />} />
+          <Route path="/today" element={<TodayPage />} />
           <Route path="/drills" element={<DrillsPage />} />
           <Route path="/drills/:trackId" element={<TrackPage />} />
           <Route path="/about-you" element={<AboutYouPage />} />

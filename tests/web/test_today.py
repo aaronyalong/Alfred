@@ -1,0 +1,209 @@
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from alfred import today
+from alfred.db.models import MockInterview, MockStatus
+from alfred.db.session import Sessions
+from alfred.worker import Worker
+from tests.test_coding import GOOD, write
+from tests.web.test_drills import drills, load
+from tests.web.test_interviews import about_you, start_round
+from tests.web.test_mixes import MISS, WRITES, answer, bank, two_topics
+from tests.web.test_mock_interviews import INTERVIEWS
+
+pytest_plugins = ["tests.web.test_interviews"]  # its fake interviewer, for the round test
+
+LONG_AGO = "2020-01-01T00:00:00Z"
+TOMORROW = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+
+
+def plan(client: TestClient, since: str = LONG_AGO) -> dict[str, Any]:
+    response = client.get("/api/today", params={"since": since})
+    assert response.status_code == 200
+    return response.json()
+
+
+def step(client: TestClient, kind: str, since: str = LONG_AGO) -> dict[str, Any] | None:
+    return next((s for s in plan(client, since)["steps"] if s["kind"] in kind.split("|")), None)
+
+
+def test_with_nothing_loaded_there_is_no_plan(client: TestClient) -> None:
+    assert plan(client) == {"steps": [], "tracks": []}
+    assert client.get("/api/today").status_code == 200  # `since` is optional
+
+
+def test_a_track_not_started_begins_with_its_first_topic(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    load(sessions, two_topics(track_dir))
+    space = drills(client)
+
+    (only,) = plan(client)["steps"]
+    assert only == {
+        "kind": "topic",
+        "title": "Start System design: Caching",
+        "reason": "2 questions from the bank. Read the notes first if the topic is new.",
+        "space_id": space["id"],
+        "target_id": bank(space, "Caching"),
+        "problem_id": None,
+        "uses_credit": False,
+        "done_today": False,
+    }
+    (track,) = plan(client)["tracks"]
+    assert (track["name"], track["topics"]) == ("System design", 2)
+    assert (track["questions"], track["answered"], track["right"]) == (4, 0, 0)
+
+
+def test_missed_questions_come_first_then_the_rest_then_a_refresher(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    load(sessions, two_topics(track_dir))
+    space = drills(client)
+    caching, basics = bank(space, "Caching"), bank(space, "Basics")
+
+    answer(client, caching, {MISS: False})
+    quiz = step(client, "mix")
+    assert quiz and quiz["title"] == "A mixed set in System design"
+    assert quiz["reason"] == "1 question you missed last time comes back first."
+    assert quiz["done_today"] is True
+    assert step(client, "mix", since=TOMORROW)["done_today"] is False  # type: ignore[index]
+
+    answer(client, caching, {MISS: True})
+    quiz = step(client, "mix")
+    assert quiz and quiz["reason"] == (
+        "You've answered 1 of 4 questions here. New ones next, a few from each topic."
+    )
+
+    answer(client, caching, {WRITES: True})
+    answer(client, basics, {MISS: True, WRITES: True})
+    quiz = step(client, "mix")
+    assert quiz and quiz["title"] == "A refresher in System design"
+    (track,) = plan(client)["tracks"]
+    assert (track["answered"], track["right"]) == (4, 4)
+
+
+def test_a_tracks_page_gets_each_topics_strength(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    load(sessions, two_topics(track_dir))
+    space = drills(client)
+    answer(client, bank(space, "Caching"), {MISS: False, WRITES: True})
+
+    caching, basics = drills(client)["strengths"]
+    assert caching == {
+        "document_id": space["documents"][0]["id"],
+        "questions": 2,
+        "answered": 2,
+        "right": 1,
+    }
+    assert (basics["questions"], basics["answered"]) == (2, 0)
+
+
+def test_coding_suggests_the_problem_being_tried_until_it_is_solved(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    write(track_dir, "double", GOOD)
+    write(track_dir, "triple", GOOD.replace("Double it", "Triple it"))
+    with (track_dir / "track.toml").open("a") as f:
+        f.write('coding = ["double", "triple"]\n')
+    load(sessions, track_dir)
+    double, triple = drills(client)["coding"]
+
+    coding = step(client, "coding")
+    assert coding and (coding["title"], coding["target_id"]) == ("Double it", double["id"])
+    assert coding["reason"] == "Hashing, easy. 0 of 2 solved so far."
+    assert coding["done_today"] is False
+
+    def submit(problem: dict[str, Any], outcome: str, passed: int) -> None:
+        body = {"code": "def double(n): ...", "outcome": outcome, "passed": passed, "total": 4}
+        assert client.post(f"/api/coding/{problem['id']}/submissions", json=body).status_code == 201
+
+    submit(triple, "failed", 1)
+    coding = step(client, "coding")
+    assert coding and coding["title"] == "Triple it"
+    assert coding["reason"] == "Hashing, easy. You tried it and haven't solved it yet."
+    assert coding["done_today"] is True
+
+    submit(triple, "passed", 4)
+    assert step(client, "coding")["title"] == "Double it"  # type: ignore[index]
+    submit(double, "passed", 4)
+    assert step(client, "coding") is None
+    assert plan(client)["tracks"][0]["coding_solved"] == 2
+
+
+def test_a_mock_interview_is_suggested_weekly_and_one_under_way_comes_first(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    (track_dir / "interviews.toml").write_text(INTERVIEWS)
+    load(sessions, track_dir)
+    space = drills(client)
+
+    mock = step(client, "mock")
+    assert mock and mock["title"] == "A mock interview: A URL shortener"
+    assert (mock["reason"], mock["problem_id"]) == ("You haven't taken one yet.", "url-shortener")
+    assert (mock["uses_credit"], mock["done_today"]) == (True, False)
+
+    started = client.post(
+        f"/api/spaces/{space['id']}/mock-interviews", json={"problem_id": "url-shortener"}
+    ).json()
+    mock = step(client, "mock|continue_mock")
+    assert mock and mock["kind"] == "continue_mock"
+    assert mock["title"] == "Finish your mock interview: A URL shortener"
+    assert mock["reason"] == "You're at requirements, stage 1 of 7."
+    assert mock["target_id"] == started["id"]
+
+    with sessions.begin() as session:
+        session.scalars(select(MockInterview)).one().status = MockStatus.DONE
+    assert step(client, "mock|continue_mock") is None  # one this week is enough
+    assert plan(client)["tracks"][0]["mocks_done"] == 1
+
+    with sessions() as session:
+        later = today.today(session, datetime.now(UTC), at=datetime.now(UTC) + timedelta(days=8))
+    (mock_step,) = [s for s in later.steps if s.kind is today.StepKind.MOCK]
+    assert mock_step.reason == "Your last one was 8 days ago."
+
+
+def test_an_unfinished_interview_from_long_ago_is_not_brought_up_forever(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    (track_dir / "interviews.toml").write_text(INTERVIEWS)
+    load(sessions, track_dir)
+    space = drills(client)
+    client.post(f"/api/spaces/{space['id']}/mock-interviews", json={"problem_id": "url-shortener"})
+
+    with sessions() as session:
+        later = today.today(session, datetime.now(UTC), at=datetime.now(UTC) + timedelta(days=9))
+    assert [s.kind for s in later.steps if "mock" in s.kind] == [today.StepKind.MOCK]
+
+
+def test_an_about_you_round_is_started_then_retaken_until_it_is_strong(
+    client: TestClient, interview_worker: Worker, lecture: Path
+) -> None:
+    space_id, document_id = about_you(client, interview_worker, lecture)
+    assert step(client, "round") is None  # no round yet
+
+    set_id = start_round(client, space_id, document_id).json()["id"]
+    assert interview_worker.run_next()
+    round_step = step(client, "round")
+    assert round_step and round_step["title"] == "Start your round: Interview round 1"
+    assert round_step["reason"] == "1 question about your own work."
+    assert (round_step["target_id"], round_step["uses_credit"]) == (set_id, True)
+
+    (item,) = client.get(f"/api/sets/{set_id}").json()["items"]
+
+    def say(text: str) -> None:
+        client.post(f"/api/questions/{item['id']}/responses", json={"text": text})
+        assert interview_worker.run_next()
+
+    say("I used a VPC.")  # rated solid
+    round_step = step(client, "round")
+    assert round_step and round_step["title"] == "Retake your round: Interview round 1"
+    assert round_step["reason"].startswith("1 answer could be stronger.")
+    assert round_step["done_today"] is True
+
+    say("I used a VPC: a logically isolated section of the AWS cloud.")  # rated strong
+    assert step(client, "round") is None

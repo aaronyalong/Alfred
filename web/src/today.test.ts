@@ -1,0 +1,87 @@
+import type { Step, TrackProgress } from "./api/client";
+import {
+  costNote,
+  dayStart,
+  describeStrength,
+  describeTrack,
+  progressLines,
+  shares,
+  todayLine,
+} from "./today";
+
+const step = (fields: Partial<Step>): Step => ({
+  kind: "mix",
+  title: "A mixed set in System design",
+  reason: "3 questions you missed last time come back first.",
+  space_id: "t1",
+  target_id: null,
+  problem_id: null,
+  uses_credit: false,
+  done_today: false,
+  ...fields,
+});
+
+const track: TrackProgress = {
+  id: "t1",
+  name: "SWE fundamentals",
+  topics: 7,
+  questions: 56,
+  answered: 20,
+  right: 15,
+  coding: 10,
+  coding_solved: 3,
+  mock_problems: 0,
+  mocks_done: 0,
+};
+
+test("the day begins at local midnight", () => {
+  const start = new Date(dayStart(new Date(2026, 11, 17, 15, 30)));
+  expect([start.getDate(), start.getHours(), start.getMinutes()]).toEqual([17, 0, 0]);
+});
+
+test("Alfred's line follows what is done", () => {
+  const mock = step({
+    kind: "mock",
+    title: "A mock interview: A URL shortener",
+    uses_credit: true,
+  });
+  expect(todayLine([])).toBe("There's nothing to practise yet.");
+  expect(todayLine([step({}), step({ kind: "coding" })])).toBe(
+    "2 things for today, picked from what you've practised so far. All free.",
+  );
+  expect(todayLine([step({}), mock])).toBe(
+    "2 things for today, picked from what you've practised so far. 1 of them cost nothing.",
+  );
+  expect(todayLine([step({ done_today: true }), mock])).toBe(
+    "1 of 2 done today. Next: A mock interview: A URL shortener.",
+  );
+  expect(todayLine([step({ done_today: true })])).toMatch(/Anything more is a bonus/);
+});
+
+test("a step says what it costs", () => {
+  expect(costNote(step({}))).toBe("free");
+  expect(costNote(step({ kind: "mock", uses_credit: true }))).toBe(
+    "API credit: under 1¢ an interview",
+  );
+  expect(costNote(step({ kind: "round", uses_credit: true }))).toBe(
+    "API credit: under 1¢ an answer",
+  );
+});
+
+test("progress in words and in bar widths", () => {
+  expect(shares(15, 20, 60)).toEqual({ right: 25, wrong: (5 / 60) * 100 });
+  expect(shares(0, 0, 0)).toEqual({ right: 0, wrong: 0 });
+  const strength = { document_id: "d1", questions: 9, answered: 0, right: 0 };
+  expect(describeStrength(strength)).toBeNull();
+  expect(describeStrength({ ...strength, answered: 7, right: 5 })).toBe(
+    "5 of 9 right · 2 to win back",
+  );
+  expect(describeStrength({ ...strength, answered: 9, right: 9 })).toBe("9 of 9 right");
+
+  expect(describeTrack(track)).toBe("7 topics · 10 coding problems");
+  expect(progressLines(track)).toEqual(["15 of 56 questions right", "3 of 10 problems solved"]);
+  expect(progressLines({ ...track, coding: 0, mock_problems: 4, mocks_done: 1 })).toEqual([
+    "15 of 56 questions right",
+    "1 mock interview done",
+  ]);
+});

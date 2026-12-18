@@ -32,7 +32,7 @@ export function MockInterviewPage() {
     <div className="reading stack">
       <div className="quiz-top">
         <nav aria-label="Breadcrumb" className="breadcrumb">
-          <Link to="/drills">Drills</Link> /{" "}
+          <Link to="/drills">Interview prep</Link> /{" "}
           <Link to={spacePath("drills", data.space_id)}>{data.space_name}</Link> / Mock interview
         </nav>
         <h1>{data.title}</h1>

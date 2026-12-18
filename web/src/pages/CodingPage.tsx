@@ -86,7 +86,7 @@ function Workspace({ problem }: { problem: CodingDetail }) {
     <div className="stack">
       <div>
         <nav aria-label="Breadcrumb" className="breadcrumb">
-          <Link to="/drills">Drills</Link> /{" "}
+          <Link to="/drills">Interview prep</Link> /{" "}
           <Link to={spacePath("drills", problem.space_id)}>{problem.space_name}</Link> / Coding
         </nav>
         <h1>{problem.title}</h1>
