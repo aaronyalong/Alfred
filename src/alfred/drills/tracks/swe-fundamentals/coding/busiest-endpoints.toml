@@ -65,3 +65,16 @@ expected = ["/p", "/q", "/r"]
 [[tests]]
 args = [["/z", "/z", "/y", "/x", "/x", "/x"], 2]
 expected = ["/x", "/z"]
+
+[speed]
+note = "100,000 requests to about 20,000 endpoints"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(3)
+    endpoints = [f"/api/items/{n}" for n in range(20_000)]
+    # Squaring a number between 0 and 1 favours the low end: a few endpoints get most requests.
+    return [[endpoints[int(rng.random() ** 2 * 20_000)] for _ in range(100_000)], 10]
+"""

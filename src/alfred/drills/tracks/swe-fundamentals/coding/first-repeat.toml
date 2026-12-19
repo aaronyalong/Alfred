@@ -64,3 +64,15 @@ expected = 1
 [[tests]]
 args = [[10]]
 expected = -1
+
+[speed]
+note = "100,000 tickets"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(6)
+    tickets = rng.sample(range(1, 10_000_000), 99_999)
+    return [tickets + [tickets[70_000]]]  # the only repeat is the last entry
+"""

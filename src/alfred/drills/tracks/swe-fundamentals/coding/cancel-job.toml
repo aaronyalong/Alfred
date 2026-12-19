@@ -1,0 +1,85 @@
+title = "Cancel a print job"
+pattern = "linked_list"
+difficulty = "medium"
+function = "cancel_job"
+complexity = "O(n) time in one pass, O(1) extra space"
+params = ["linked_list", "plain"]
+returns = "linked_list"
+statement = """
+A print queue is a chain of jobs, each pointing to the job after it. Someone asks to cancel \
+the job that is `k`-th from the back: `k = 1` is the last job, `k = 2` the one before it.
+
+Write `cancel_job(head, k)`. Remove that job and return the first job of the queue that's \
+left, or `None` if the queue is now empty.
+
+- The examples write a queue as a list of job numbers, front first. Your function gets and \
+returns `ListNode`s, not lists.
+- The queue has between 1 and 100,000 jobs, and `k` is between 1 and the number of jobs.
+"""
+starter = """
+# class ListNode:
+#     def __init__(self, val=0, next=None):
+#         self.val = val
+#         self.next = next
+
+
+def cancel_job(head: ListNode | None, k: int) -> ListNode | None:
+    ...
+"""
+solution = """
+def cancel_job(head: ListNode | None, k: int) -> ListNode | None:
+    start = ListNode(0, head)  # a placeholder, so removing the first job is no special case
+    ahead = behind = start
+    for _ in range(k):
+        ahead = ahead.next
+    while ahead.next is not None:
+        ahead, behind = ahead.next, behind.next
+    behind.next = behind.next.next
+    return start.next
+"""
+hints = [
+  "Two passes work: count the jobs, then walk to the job just before the one to remove.",
+  "For one pass, send a pointer k jobs ahead, then move it and a second pointer together until the front one reaches the last job.",
+  "Removing the first job is the awkward case. A placeholder node in front of the queue makes it the same as any other.",
+]
+
+[[examples]]
+args = [[11, 12, 13, 14, 15], 2]
+expected = [11, 12, 13, 15]
+explanation = "The 2nd job from the back is 14."
+
+[[examples]]
+args = [[7], 1]
+expected = []
+explanation = "The only job is cancelled, and the queue is empty."
+
+[[tests]]
+args = [[1, 2], 1]
+expected = [1]
+
+[[tests]]
+args = [[1, 2], 2]
+expected = [2]
+
+[[tests]]
+args = [[4, 5, 6], 3]
+expected = [5, 6]
+
+[[tests]]
+args = [[4, 5, 6], 1]
+expected = [4, 5]
+
+[[tests]]
+args = [[9, 8, 7, 6, 5, 4], 4]
+expected = [9, 8, 6, 5, 4]
+
+[[tests]]
+args = [[3, 3, 3], 2]
+expected = [3, 3]
+
+[speed]
+note = "a queue of 100,000 jobs"
+make = """
+def make():
+    return [list(range(100_000)), 50_000]
+"""

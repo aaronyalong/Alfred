@@ -1,0 +1,76 @@
+title = "Days until a cheaper fare"
+pattern = "stack"
+difficulty = "medium"
+function = "days_until_cheaper"
+complexity = "O(n) time, O(n) extra space"
+statement = """
+A traveller notes one flight's fare every day and wants to know, for each day, how long they \
+would have had to wait for a strictly cheaper fare.
+
+Write `days_until_cheaper(fares)`. Return a list of the same length: for each day, the number \
+of days until the first later day with a strictly lower fare, or `0` if the fare never drops \
+below that day's.
+
+- `fares` has up to 100,000 positive integers.
+"""
+starter = """
+def days_until_cheaper(fares: list[int]) -> list[int]:
+    ...
+"""
+solution = """
+def days_until_cheaper(fares: list[int]) -> list[int]:
+    waits = [0] * len(fares)
+    waiting = []  # days with no cheaper fare yet; their fares never decrease
+    for day, fare in enumerate(fares):
+        while waiting and fares[waiting[-1]] > fare:
+            earlier = waiting.pop()
+            waits[earlier] = day - earlier
+        waiting.append(day)
+    return waits
+"""
+hints = [
+  "Checking every later day for each day is O(n²). Turn it around: when a new fare arrives, which earlier days does it answer?",
+  "Keep the days still waiting for a cheaper fare. A new, lower fare answers the most recent of them first.",
+  "The waiting days' fares never decrease from oldest to newest, so they form a stack: pop while the top's fare is higher than today's.",
+]
+
+[[examples]]
+args = [[300, 320, 310, 280, 290]]
+expected = [3, 1, 1, 0, 0]
+explanation = "300 waits three days for 280. Nothing later is cheaper than 280 or 290."
+
+[[examples]]
+args = [[5, 5, 5]]
+expected = [0, 0, 0]
+explanation = "An equal fare isn't cheaper."
+
+[[tests]]
+args = [[]]
+expected = []
+
+[[tests]]
+args = [[9]]
+expected = [0]
+
+[[tests]]
+args = [[4, 3, 2, 1]]
+expected = [1, 1, 1, 0]
+
+[[tests]]
+args = [[1, 2, 3, 4]]
+expected = [0, 0, 0, 0]
+
+[[tests]]
+args = [[6, 8, 8, 7, 6, 5]]
+expected = [5, 2, 1, 1, 1, 0]
+
+[[tests]]
+args = [[2, 1, 2, 1]]
+expected = [1, 0, 1, 0]
+
+[speed]
+note = "100,000 fares"
+make = """
+def make():
+    return [list(range(2, 100_001)) + [1]]
+"""

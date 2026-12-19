@@ -1,0 +1,112 @@
+title = "Is the index still a search tree?"
+pattern = "tree"
+difficulty = "medium"
+function = "is_search_tree"
+complexity = "O(n) time, O(height) extra space"
+params = ["tree"]
+statement = """
+A price index is stored as a binary search tree: every price in a node's left subtree is lower \
+than the node's own, and every price in its right subtree is higher. After a buggy update, the \
+index needs checking.
+
+Write `is_search_tree(root)`. Return `True` if the whole tree follows the rule and `False` \
+otherwise. An empty tree (`None`) follows it. The same price appearing twice breaks it.
+
+- The examples write a tree level by level, left to right, with `None` where a child is \
+missing. Your function gets a `TreeNode`, not a list.
+- The tree has up to 100,000 nodes and at most 200 levels. Prices are integers.
+"""
+starter = """
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+
+
+def is_search_tree(root: TreeNode | None) -> bool:
+    ...
+"""
+solution = """
+def is_search_tree(root: TreeNode | None) -> bool:
+    stack = [(root, None, None)]  # a node, and the limits its price must fall between
+    while stack:
+        node, low, high = stack.pop()
+        if node is None:
+            continue
+        if (low is not None and node.val <= low) or (high is not None and node.val >= high):
+            return False
+        stack.append((node.left, low, node.val))
+        stack.append((node.right, node.val, high))
+    return True
+"""
+hints = [
+  "Comparing each node with its two children isn't enough: a node deep in the left subtree must still be lower than the root.",
+  "Pass limits down the tree. Going left, the node's price becomes the upper limit; going right, it becomes the lower limit.",
+  "Another way: visit the nodes in order (left subtree, node, right subtree). In a search tree the prices come out strictly increasing.",
+]
+
+[[examples]]
+args = [[50, 30, 70, 20, 40]]
+expected = true
+explanation = "20 and 40 sit on the correct sides of 30, and all three are lower than 50."
+
+[[examples]]
+args = [[50, 30, 70, 20, 60]]
+expected = false
+explanation = "60 is on the right of 30, which is fine, but it is inside 50's left subtree."
+
+[[tests]]
+args = [[]]
+expected = true
+
+[[tests]]
+args = [[7]]
+expected = true
+
+[[tests]]
+args = [[5, 5]]
+expected = false
+
+[[tests]]
+args = [[5, "null", 5]]
+expected = false
+
+[[tests]]
+args = [[10, 5, 15, "null", "null", 6, 20]]
+expected = false
+
+[[tests]]
+args = [[10, 5, 15, "null", "null", 12, 20]]
+expected = true
+
+[[tests]]
+args = [[3, 2, "null", 1]]
+expected = true
+
+[[tests]]
+args = [[1, 2]]
+expected = false
+
+[[tests]]
+args = [[8, 3, 10, 1, 6, "null", 14, "null", "null", 4, 7, 13]]
+expected = true
+
+[speed]
+note = "an index of 65,535 prices"
+make = """
+def make():
+    # A full tree, numbered level by level, with the prices handed out in sorted order.
+    size = 2**16 - 1
+    prices = [0] * size
+    price, stack, node = 0, [], 0
+    while stack or node < size:
+        while node < size:
+            stack.append(node)
+            node = 2 * node + 1
+        node = stack.pop()
+        price += 3
+        prices[node] = price
+        node = 2 * node + 2
+    return [prices]
+"""

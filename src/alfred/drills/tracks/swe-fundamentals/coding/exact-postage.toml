@@ -70,3 +70,10 @@ expected = 2
 [[tests]]
 args = [[3, 7, 11], 9999]
 expected = 909
+
+[speed]
+note = "12 stamp values and a postage of 9,999"
+make = """
+def make():
+    return [[83, 97, 131, 173, 211, 269, 331, 401, 487, 577, 683, 797], 9_999]
+"""

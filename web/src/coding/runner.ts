@@ -14,23 +14,58 @@ export type Report = {
   timedOut?: boolean;
 };
 
-export type Job = { code: string; function: string; cases: unknown[]; compare: string };
+/** Which arguments, and whether the result, are linked lists or trees: lists in the cases,
+ * nodes in the call. */
+export type Shapes = { params: string[]; returns: string };
+
+export type Job = {
+  code: string;
+  function: string;
+  cases: unknown[];
+  compare: string;
+  shapes?: Shapes;
+};
+
+/** The speed test: one large input, made by the problem's `make` and answered by its
+ * reference `solution`, both run in the worker. */
+export type SpeedJob = {
+  code: string;
+  function: string;
+  solution: string;
+  make: string;
+  compare: string;
+  shapes?: Shapes;
+};
+
+export type SpeedReport = {
+  error: string | null; // the code didn't load, or raised on the large input
+  passed: boolean;
+  seconds: number | null; // how long the candidate's call took
+  got?: string;
+  expected?: string;
+  timedOut?: boolean;
+};
 
 /** Messages from the worker. */
 export type FromWorker =
   | { type: "ready" }
   | { type: "loadFailed"; message: string }
-  | { type: "result"; id: number; report: Report };
+  // `crashed`: Python itself went down while running the code, and has to be loaded again.
+  | { type: "result"; id: number; report: Report | SpeedReport; crashed?: boolean };
 
 /** For the code to run, once Python is loaded. Loading isn't counted: it can take a while
  * on a slow connection, the first time. */
 export const TIME_LIMIT_MS = 5000;
 
+/** For the speed test: making the input, the reference's run and the candidate's. The
+ * reference needs a small fraction of it. */
+export const SPEED_LIMIT_MS = 5000;
+
 export class Runner {
   private worker: Worker | null = null;
   private ready: Promise<void> | null = null;
   private nextId = 0;
-  private pending = new Map<number, (report: Report) => void>();
+  private pending = new Map<number, (report: Report | SpeedReport) => void>();
   private isReady = false;
 
   constructor(private readonly start: () => Worker) {}
@@ -56,6 +91,7 @@ export class Runner {
         } else {
           this.pending.get(data.id)?.(data.report);
           this.pending.delete(data.id);
+          if (data.crashed) this.reset();
         }
       };
       worker.onerror = (event) => {
@@ -67,7 +103,22 @@ export class Runner {
     return this.ready;
   }
 
-  async run(job: Job, limitMs = TIME_LIMIT_MS): Promise<Report> {
+  run(job: Job, limitMs = TIME_LIMIT_MS): Promise<Report> {
+    const message = { kind: "run", ...job, cases: JSON.stringify(job.cases) };
+    return this.post<Report>(message, limitMs, { error: null, results: [], timedOut: true });
+  }
+
+  speed(job: SpeedJob, limitMs = SPEED_LIMIT_MS): Promise<SpeedReport> {
+    const stopped = { error: null, passed: false, seconds: null, timedOut: true };
+    return this.post<SpeedReport>({ kind: "speed", ...job }, limitMs, stopped);
+  }
+
+  /** Sends a job and waits for its report, or gives `stopped` if it runs past the limit. */
+  private async post<T extends Report | SpeedReport>(
+    message: Record<string, unknown>,
+    limitMs: number,
+    stopped: T,
+  ): Promise<T> {
     await this.load();
     const worker = this.worker!;
     const id = this.nextId++;
@@ -76,13 +127,13 @@ export class Runner {
         // The only way to stop Python mid-loop. The next run loads it again.
         this.pending.delete(id);
         this.reset();
-        resolve({ error: null, results: [], timedOut: true });
+        resolve(stopped);
       }, limitMs);
       this.pending.set(id, (report) => {
         clearTimeout(timer);
-        resolve(report);
+        resolve(report as T);
       });
-      worker.postMessage({ id, ...job, cases: JSON.stringify(job.cases) });
+      worker.postMessage({ id, ...message });
     });
   }
 

@@ -7,6 +7,13 @@ topics = [
 ]
 # Coding problems, one file each in coding/, in the order the app lists them.
 coding = [
-  "first-repeat", "budget-pair", "undo-editor", "distinct-playlist", "merge-bookings",
-  "upload-speed", "busiest-endpoints", "warehouse-path", "build-order", "exact-postage",
+  # easy
+  "first-repeat", "budget-pair", "undo-editor", "reverse-train", "chain-of-command",
+  # medium
+  "distinct-playlist", "merge-bookings", "cancel-job", "cheaper-fare", "upload-speed",
+  "busiest-endpoints", "target-stretches", "warehouse-path", "floor-puddles",
+  "search-tree-check", "most-talks", "build-order", "cable-networks", "exact-postage",
+  "shared-path", "exact-orders",
+  # hard
+  "window-peaks",
 ]

@@ -8,6 +8,7 @@ import { SpinnerIcon } from "../components/icons";
 import { ErrorNote, Loading, Pill } from "../components/Status";
 import {
   DIFFICULTY_LABELS,
+  type SpeedState,
   blocks,
   call,
   draftKey,
@@ -15,9 +16,10 @@ import {
   inline,
   outcome,
   pyRepr,
+  speedLine,
   verdict,
 } from "../coding";
-import { type Report, runner } from "../coding/runner";
+import { type Report, SPEED_LIMIT_MS, type SpeedReport, runner } from "../coding/runner";
 import { spacePath } from "../paths";
 
 type Run =
@@ -25,7 +27,7 @@ type Run =
   | { status: "loading" }
   | { status: "running" }
   | { status: "failed"; message: string }
-  | { status: "done"; report: Report; examplesOnly: boolean; cases: Case[] };
+  | { status: "done"; report: Report; examplesOnly: boolean; cases: Case[]; speed: SpeedState };
 
 /** A coding problem: the statement on one side, an editor and the results on the other.
  * The code runs in the browser; a submission's result is recorded on the server. */
@@ -45,7 +47,10 @@ function Workspace({ problem }: { problem: CodingDetail }) {
   );
   const [run, setRun] = useState<Run>({ status: "idle" });
   const submit = useSubmitCode(problem.id, problem.space_id);
-  const busy = run.status === "loading" || run.status === "running";
+  const busy =
+    run.status === "loading" ||
+    run.status === "running" ||
+    (run.status === "done" && run.speed === "running");
 
   function edit(next: string) {
     setCode(next);
@@ -68,15 +73,35 @@ function Workspace({ problem }: { problem: CodingDetail }) {
         await runner.load();
       }
       setRun({ status: "running" });
+      const shapes = { params: problem.params, returns: problem.returns };
       const report = await runner.run({
         code,
         function: problem.function,
         cases: cases.map((c) => ({ args: c.args, expected: c.expected })),
         compare: problem.compare,
+        shapes,
       });
-      setRun({ status: "done", report, examplesOnly, cases });
-      if (!examplesOnly)
-        submit.mutate({ code, total: cases.length, ...outcome(report, cases.length) });
+      if (examplesOnly) {
+        setRun({ status: "done", report, examplesOnly, cases, speed: undefined });
+        return;
+      }
+      // The speed test runs only once every case passes: a wrong answer comes first.
+      const done = { status: "done", report, examplesOnly, cases } as const;
+      let speed: SpeedReport | null | undefined = problem.speed ? null : undefined;
+      const allPass = outcome(report, cases.length).outcome === "passed";
+      if (problem.speed && allPass) {
+        setRun({ ...done, speed: "running" });
+        speed = await runner.speed({
+          code,
+          function: problem.function,
+          solution: problem.solution,
+          make: problem.speed.make,
+          compare: problem.compare,
+          shapes,
+        });
+      }
+      setRun({ ...done, speed });
+      submit.mutate({ code, ...outcome(report, cases.length, speed) });
     } catch (error) {
       setRun({ status: "failed", message: error instanceof Error ? error.message : String(error) });
     }
@@ -97,6 +122,22 @@ function Workspace({ problem }: { problem: CodingDetail }) {
         </div>
       </div>
 
+      {problem.due_again && (
+        <div className="card card-pad row again">
+          <p className="small">
+            You solved this a while ago, and it's due again. Solve it once more without looking at
+            your old code.
+          </p>
+          <button
+            type="button"
+            className="button button-small"
+            onClick={() => edit(problem.starter)}
+          >
+            Start from the starter code
+          </button>
+        </div>
+      )}
+
       <div className="coding-layout">
         <div className="stack-tight coding-statement">
           <Statement text={problem.statement} />
@@ -110,6 +151,12 @@ function Workspace({ problem }: { problem: CodingDetail }) {
               <p className="small muted">{example.explanation}</p>
             </div>
           ))}
+          {problem.speed && (
+            <p className="small muted">
+              <span className="eyebrow">Speed test</span> Once every case passes, your code runs on{" "}
+              {problem.speed.note}, with {SPEED_LIMIT_MS / 1000} seconds to finish.
+            </p>
+          )}
           <Hints hints={problem.hints} />
           <details className="solution">
             <summary>Reference solution</summary>
@@ -247,13 +294,15 @@ function RunView({ run, problem }: { run: Run; problem: CodingDetail }) {
     );
   }
 
-  const { report, examplesOnly, cases } = run;
-  const passedAll =
+  const { report, examplesOnly, cases, speed } = run;
+  const casesPass =
     !report.timedOut && report.error === null && report.results.every((r) => r.passed);
+  const speedPass = typeof speed !== "object" || speed === null || (speed.passed && !speed.error);
+  const tone = speed === "running" ? "" : casesPass && speedPass ? " good" : " bad";
   return (
     <section className="card card-pad stack-tight results" aria-label="Results">
-      <p className={passedAll ? "verdict good" : "verdict bad"} role="status">
-        {verdict(report, cases.length, examplesOnly)}
+      <p className={`verdict${tone}`} role="status">
+        {verdict(report, cases.length, examplesOnly, speed)}
       </p>
       {report.error !== null && <pre className="code-block code-error">{report.error}</pre>}
       <ol className="case-list">
@@ -307,6 +356,39 @@ function RunView({ run, problem }: { run: Run; problem: CodingDetail }) {
           );
         })}
       </ol>
+      {speed && problem.speed && <SpeedView speed={speed} note={problem.speed.note} />}
     </section>
+  );
+}
+
+function SpeedView({ speed, note }: { speed: SpeedReport | "running"; note: string }) {
+  const running = speed === "running";
+  const passed = !running && speed.passed && speed.error === null;
+  return (
+    <div className={running ? "case" : passed ? "case passed" : "case failed"}>
+      <div className="case-head">
+        <span className="case-mark" aria-hidden="true">
+          {running ? <SpinnerIcon /> : passed ? "✓" : "✗"}
+        </span>
+        <span className="case-label">Speed test</span>
+        <span className="small muted">{note}</span>
+      </div>
+      <p className="small speed-line">{speedLine(speed)}</p>
+      {!running && speed.error !== null && (
+        <pre className="code-block code-error">{speed.error}</pre>
+      )}
+      {!running && speed.error === null && !speed.passed && !speed.timedOut && (
+        <dl className="case-detail small">
+          <dt>Expected</dt>
+          <dd>
+            <code>{speed.expected}</code>
+          </dd>
+          <dt>Got</dt>
+          <dd>
+            <code>{speed.got}</code>
+          </dd>
+        </dl>
+      )}
+    </div>
   );
 }

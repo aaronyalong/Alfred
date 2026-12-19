@@ -83,3 +83,22 @@ expected = ["n", "o", "p", "m"]
 [[tests]]
 args = [["a"], [["a", "a"]]]
 expected = []
+
+[speed]
+note = "10,000 tasks and 50,000 dependencies"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(2)
+    names = [f"task-{n:05d}" for n in range(10_000)]
+    rng.shuffle(names)  # a task may depend only on tasks earlier in this order: no cycles
+    pairs = set()
+    while len(pairs) < 50_000:
+        a, b = rng.sample(range(10_000), 2)
+        pairs.add((min(a, b), max(a, b)))
+    deps = [[names[a], names[b]] for a, b in sorted(pairs)]
+    rng.shuffle(deps)
+    return [sorted(names), deps]
+"""

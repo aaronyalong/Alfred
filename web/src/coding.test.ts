@@ -7,6 +7,7 @@ import {
   inline,
   outcome,
   pyRepr,
+  speedLine,
   verdict,
 } from "./coding";
 
@@ -18,6 +19,7 @@ const summary = (fields: Partial<CodingSummary>): CodingSummary => ({
   difficulty: "easy",
   submissions: 0,
   solved: false,
+  due_again: false,
   ...fields,
 });
 
@@ -56,20 +58,29 @@ test("problems group by pattern and say how far along they are", () => {
   expect(describeProblem(summary({}))).toBe("Easy");
   expect(describeProblem(summary({ submissions: 2 }))).toBe("Easy · tried, not solved yet");
   expect(describeProblem(summary({ submissions: 2, solved: true }))).toBe("Easy · solved");
+  expect(describeProblem(summary({ submissions: 2, solved: true, due_again: true }))).toBe(
+    "Easy · solved · due again",
+  );
 });
 
 const ok = { passed: true, got: "1", error: null, stdout: "" };
 const wrong = { passed: false, got: "2", error: null, stdout: "" };
 
 test("a run's outcome and verdict", () => {
-  expect(outcome({ error: null, results: [ok, ok] }, 2)).toEqual({ outcome: "passed", passed: 2 });
+  expect(outcome({ error: null, results: [ok, ok] }, 2)).toEqual({
+    outcome: "passed",
+    passed: 2,
+    total: 2,
+  });
   expect(outcome({ error: null, results: [ok, wrong] }, 2)).toEqual({
     outcome: "failed",
     passed: 1,
+    total: 2,
   });
   expect(outcome({ error: "SyntaxError", results: [] }, 2)).toEqual({
     outcome: "error",
     passed: 0,
+    total: 2,
   });
   expect(outcome({ error: null, results: [], timedOut: true }, 2).outcome).toBe("timeout");
 
@@ -81,4 +92,36 @@ test("a run's outcome and verdict", () => {
   );
   expect(verdict({ error: null, results: [ok, wrong, ok] }, 3, false)).toBe("2 of 3 cases pass.");
   expect(verdict({ error: "x", results: [] }, 3, false)).toBe("Your code didn't run.");
+});
+
+test("the speed test is one more check on a submission", () => {
+  const cases = { error: null, results: [ok, ok] };
+  const fast = { error: null, passed: true, seconds: 0.1234 };
+  const stopped = { error: null, passed: false, seconds: null, timedOut: true };
+  const raised = { error: "RecursionError", passed: false, seconds: null };
+  const off = { error: null, passed: false, seconds: 0.2, got: "1", expected: "2" };
+
+  expect(outcome(cases, 2, fast)).toEqual({ outcome: "passed", passed: 3, total: 3 });
+  expect(outcome(cases, 2, stopped)).toEqual({ outcome: "timeout", passed: 2, total: 3 });
+  expect(outcome(cases, 2, raised)).toEqual({ outcome: "failed", passed: 2, total: 3 });
+  expect(outcome(cases, 2, off)).toEqual({ outcome: "failed", passed: 2, total: 3 });
+  // A case failed, so the speed test never ran: it still counts in the total.
+  expect(outcome({ error: null, results: [ok, wrong] }, 2, null)).toEqual({
+    outcome: "failed",
+    passed: 1,
+    total: 3,
+  });
+
+  expect(verdict(cases, 2, false, "running")).toBe("All 2 cases pass. Now the speed test…");
+  expect(verdict(cases, 2, false, fast)).toBe("All 2 cases and the speed test pass. Solved.");
+  expect(verdict(cases, 2, false, stopped)).toMatch(/stopped after 5 seconds.*too slow/);
+  expect(verdict(cases, 2, false, raised)).toMatch(/failed on the speed test's large input/);
+  expect(verdict(cases, 2, false, off)).toMatch(/large input is wrong/);
+
+  expect(speedLine("running")).toBe("Running…");
+  expect(speedLine(fast)).toBe("Passed in 0.12 s.");
+  expect(speedLine({ ...fast, seconds: 0.002 })).toBe("Passed in under 0.01 s.");
+  expect(speedLine(stopped)).toBe("Stopped after 5 seconds.");
+  expect(speedLine(raised)).toBe("Your code raised an error.");
+  expect(speedLine(off)).toBe("Finished, with the wrong answer.");
 });

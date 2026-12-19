@@ -210,7 +210,7 @@ export interface paths {
         put?: never;
         /**
          * Submit Code
-         * @description Records code the browser ran against every case, with its result.
+         * @description Records code the browser ran against every case and the speed test, with its result.
          */
         post: operations["submit_code_api_coding__problem_id__submissions_post"];
         delete?: never;
@@ -506,6 +506,8 @@ export interface components {
             submissions: number;
             /** Solved */
             solved: boolean;
+            /** Due Again */
+            due_again: boolean;
             /**
              * Space Id
              * Format: uuid
@@ -526,10 +528,14 @@ export interface components {
             /** Hints */
             hints: string[];
             compare: components["schemas"]["Compare"];
+            /** Params */
+            params: components["schemas"]["Shape"][];
+            returns: components["schemas"]["Shape"];
             /** Examples */
             examples: components["schemas"]["Case"][];
             /** Tests */
             tests: components["schemas"]["Case"][];
+            speed: components["schemas"]["Speed"] | null;
             /** Last Code */
             last_code: string | null;
             /** History */
@@ -552,6 +558,8 @@ export interface components {
             submissions: number;
             /** Solved */
             solved: boolean;
+            /** Due Again */
+            due_again: boolean;
         };
         /**
          * Compare
@@ -853,7 +861,7 @@ export interface components {
          * @description The technique a problem practises; problems are grouped by it.
          * @enum {string}
          */
-        Pattern: "hashing" | "two_pointers" | "sliding_window" | "stack" | "binary_search" | "intervals" | "heap" | "bfs" | "topological_sort" | "dynamic_programming";
+        Pattern: "hashing" | "two_pointers" | "sliding_window" | "stack" | "binary_search" | "intervals" | "heap" | "bfs" | "topological_sort" | "dynamic_programming" | "linked_list" | "tree" | "prefix_sum" | "greedy" | "dfs" | "union_find" | "backtracking";
         /** Point */
         Point: {
             /** Text */
@@ -1033,6 +1041,13 @@ export interface components {
             created_at: string;
         };
         /**
+         * Shape
+         * @description What an argument or the result is. Cases write a linked list or a tree as a plain
+         *     list; the harness builds the nodes before the call and flattens the result after it.
+         * @enum {string}
+         */
+        Shape: "plain" | "linked_list" | "tree";
+        /**
          * SourceFormat
          * @enum {string}
          */
@@ -1109,6 +1124,17 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * Speed
+         * @description The speed test: one large input, built in the browser by the problem's own code, so
+         *     nothing large is stored or sent. The reference solution gives the expected answer.
+         */
+        Speed: {
+            /** Note */
+            note: string;
+            /** Make */
+            make: string;
         };
         /**
          * Stage

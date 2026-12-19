@@ -71,3 +71,19 @@ expected = 4
 [[tests]]
 args = [["x", "y", "x", "z", "x", "z", "z", "y"], 2]
 expected = 5
+
+[speed]
+note = "100,000 songs"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(4)
+    genres = [f"genre-{n}" for n in range(60)]
+    songs = []
+    for _ in range(5):
+        pool = rng.sample(genres, 30)  # long stretches that stay within 30 genres
+        songs += [rng.choice(pool) for _ in range(20_000)]
+    return [songs, 30]
+"""

@@ -1,0 +1,88 @@
+title = "Orders that spend it all"
+pattern = "backtracking"
+difficulty = "medium"
+function = "exact_orders"
+complexity = "O(2ⁿ) time in the worst case, far less with pruning; O(n) extra space besides the answer"
+compare = "unordered"
+statement = """
+A café's menu items all have different prices, listed from cheapest to dearest. A regular with \
+a gift card wants to spend its balance exactly, ordering each item at most once.
+
+Write `exact_orders(prices, budget)`. Return every set of prices that adds up to exactly \
+`budget`. Write each set as a list from cheapest to dearest; the sets themselves can come in \
+any order. If no set works, return an empty list.
+
+- `prices` has up to 30 distinct positive integers in ascending order, and `budget` is at \
+least 1.
+- No answer has more than 2,000 sets.
+"""
+starter = """
+def exact_orders(prices: list[int], budget: int) -> list[list[int]]:
+    ...
+"""
+solution = """
+def exact_orders(prices: list[int], budget: int) -> list[list[int]]:
+    orders = []
+    chosen = []
+
+    def extend(start: int, left: int) -> None:
+        if left == 0:
+            orders.append(chosen.copy())
+            return
+        for i in range(start, len(prices)):
+            if prices[i] > left:
+                break  # every later price is higher still
+            chosen.append(prices[i])
+            extend(i + 1, left - prices[i])
+            chosen.pop()
+
+    extend(0, budget)
+    return orders
+"""
+hints = [
+  "Build an order one item at a time, only ever adding items further down the menu. That is a tree of choices to walk.",
+  "Keep the items chosen so far and the money left. Reaching exactly zero is an answer: copy the list before you store it, then take the last item back out and try the next.",
+  "Because prices ascend, once an item costs more than what's left, so does every item after it. Stop that branch there.",
+]
+
+[[examples]]
+args = [[2, 3, 5, 7], 10]
+expected = [[2, 3, 5], [3, 7]]
+explanation = "2 + 3 + 5 and 3 + 7. No other set makes 10."
+
+[[examples]]
+args = [[4, 6], 5]
+expected = []
+explanation = "Neither item costs 5, and together they cost 10."
+
+[[tests]]
+args = [[5], 5]
+expected = [[5]]
+
+[[tests]]
+args = [[1, 2, 3], 6]
+expected = [[1, 2, 3]]
+
+[[tests]]
+args = [[1, 2, 3, 4, 5], 5]
+expected = [[5], [1, 4], [2, 3]]
+
+[[tests]]
+args = [[10, 20, 30], 100]
+expected = []
+
+[[tests]]
+args = [[1, 2, 4, 8, 16], 21]
+expected = [[1, 4, 16]]
+
+[[tests]]
+args = [[3, 4, 5, 6, 7, 8], 15]
+expected = [[7, 8], [3, 4, 8], [3, 5, 7], [4, 5, 6]]
+
+[speed]
+note = "a menu of 30 items"
+make = """
+def make():
+    prices = [23 + 11 * n + (n * n) % 7 for n in range(30)]
+    return [prices, 400]
+"""

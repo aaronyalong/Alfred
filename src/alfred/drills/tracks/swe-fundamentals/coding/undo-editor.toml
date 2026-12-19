@@ -79,3 +79,24 @@ expected = ""
 [[tests]]
 args = [["type abc", "delete 1", "delete 1", "undo"]]
 expected = "ab"
+
+[speed]
+note = "10,000 commands"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(8)
+    words = ["alpha", "beta", "gamma", "delta", "!"]
+    commands = []
+    for _ in range(10_000):
+        roll = rng.random()
+        if roll < 0.6:
+            commands.append("type " + rng.choice(words))
+        elif roll < 0.8:
+            commands.append(f"delete {rng.randrange(1, 8)}")
+        else:
+            commands.append("undo")
+    return [commands]
+"""

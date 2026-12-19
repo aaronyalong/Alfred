@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from alfred.db.session import Sessions
-from tests.test_coding import GOOD, write
+from tests.test_coding import GOOD, SPEED, TREE_PROBLEM, write
 from tests.web.test_drills import drills, load
 
 
@@ -95,3 +95,24 @@ def test_a_problem_removed_from_the_files_goes_with_its_submissions(
     load(sessions, track)
     assert drills(client)["coding"] == []
     assert client.get(f"/api/coding/{detail['id']}").status_code == 404
+
+
+def test_shapes_and_the_speed_test_are_served_and_counted(
+    client: TestClient, sessions: Sessions, track: Path
+) -> None:
+    plain = problem(client)
+    assert (plain["params"], plain["returns"], plain["speed"]) == ([], "plain", None)
+
+    write(track, "double", TREE_PROBLEM + SPEED)
+    load(sessions, track)
+    detail = problem(client)
+    assert (detail["params"], detail["returns"]) == (["tree"], "tree")
+    assert detail["examples"][0]["args"] == [[1, None, 2]]
+    assert detail["speed"] == {"note": "a big number", "make": "def make():\n    return [10**6]"}
+
+    # The speed test is one more check: every case passing isn't the whole of it.
+    assert submit(client, detail).status_code == 422
+    assert submit(client, detail, total=5, outcome="timeout").status_code == 201
+    assert drills(client)["coding"][0]["solved"] is False
+    assert submit(client, detail, total=5, passed=5).status_code == 201
+    assert drills(client)["coding"][0]["solved"] is True

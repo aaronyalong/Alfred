@@ -1,6 +1,6 @@
 // Coding problems: how they're shown, and what a run's report means.
 import type { Case, CodingSummary, Outcome, SubmissionOut } from "./api/client";
-import type { Report } from "./coding/runner";
+import { type Report, SPEED_LIMIT_MS, type SpeedReport } from "./coding/runner";
 
 export const DIFFICULTY_LABELS = { easy: "Easy", medium: "Medium", hard: "Hard" } as const;
 
@@ -26,7 +26,8 @@ export function byPattern(
 
 export function describeProblem(problem: CodingSummary): string {
   const parts: string[] = [DIFFICULTY_LABELS[problem.difficulty]];
-  if (problem.solved) parts.push("solved");
+  if (problem.due_again) parts.push("solved · due again");
+  else if (problem.solved) parts.push("solved");
   else if (problem.submissions > 0) parts.push("tried, not solved yet");
   return parts.join(" · ");
 }
@@ -94,23 +95,42 @@ export function inline(text: string): { code: boolean; text: string }[] {
 
 // --- Runs -----------------------------------------------------------------------------------
 
-/** What a run of every case comes to, as recorded on the server. */
-export function outcome(report: Report, total: number): { outcome: Outcome; passed: number } {
+/** The speed test's part of a submission: `undefined` when the problem has none, `null`
+ * when it has one that didn't run because a case failed, "running", or its report. */
+export type SpeedState = SpeedReport | "running" | null | undefined;
+
+/** What a submission comes to, as recorded on the server: every case, then the speed test
+ * as one more check. */
+export function outcome(
+  report: Report,
+  cases: number,
+  speed?: SpeedReport | null,
+): { outcome: Outcome; passed: number; total: number } {
+  const total = cases + (speed === undefined ? 0 : 1);
   const passed = report.results.filter((r) => r.passed).length;
-  if (report.timedOut) return { outcome: "timeout", passed };
-  if (report.error !== null) return { outcome: "error", passed: 0 };
-  return { outcome: passed === total ? "passed" : "failed", passed };
+  if (report.timedOut) return { outcome: "timeout", passed, total };
+  if (report.error !== null) return { outcome: "error", passed: 0, total };
+  if (passed < cases) return { outcome: "failed", passed, total };
+  if (speed === undefined) return { outcome: "passed", passed, total };
+  if (speed === null || speed.timedOut) return { outcome: "timeout", passed, total };
+  if (speed.error !== null || !speed.passed) return { outcome: "failed", passed, total };
+  return { outcome: "passed", passed: total, total };
 }
 
-export function verdict(report: Report, cases: number, examplesOnly: boolean): string {
+export function verdict(
+  report: Report,
+  cases: number,
+  examplesOnly: boolean,
+  speed?: SpeedState,
+): string {
   if (report.timedOut) {
     return "Stopped: it ran longer than the time limit. Look for a loop that never ends, or a slower approach than needed.";
   }
   if (report.error !== null) return "Your code didn't run.";
   const passed = report.results.filter((r) => r.passed).length;
   const what = examplesOnly ? "examples" : "cases";
-  if (passed === cases && !examplesOnly) return `All ${cases} cases pass. Solved.`;
-  if (passed === cases) {
+  if (passed < cases) return `${passed} of ${cases} ${what} pass.`;
+  if (examplesOnly) {
     const all =
       cases === 1
         ? "The example passes"
@@ -119,7 +139,31 @@ export function verdict(report: Report, cases: number, examplesOnly: boolean): s
           : `All ${cases} examples pass`;
     return `${all}. Submit to run the hidden tests too.`;
   }
-  return `${passed} of ${cases} ${what} pass.`;
+  if (speed === undefined || speed === null) return `All ${cases} cases pass. Solved.`;
+  if (speed === "running") return `All ${cases} cases pass. Now the speed test…`;
+  if (speed.timedOut) {
+    return `All ${cases} cases pass, but the speed test was stopped after ${SPEED_LIMIT_MS / 1000} seconds. The answers are right; the approach is too slow for a large input.`;
+  }
+  if (speed.error !== null) {
+    return `All ${cases} cases pass, but your code failed on the speed test's large input.`;
+  }
+  if (!speed.passed) {
+    return `All ${cases} cases pass, but the answer for the speed test's large input is wrong.`;
+  }
+  return `All ${cases} cases and the speed test pass. Solved.`;
+}
+
+/** The speed test's line in the results. */
+export function speedLine(speed: SpeedReport | "running"): string {
+  if (speed === "running") return "Running…";
+  if (speed.timedOut) return `Stopped after ${SPEED_LIMIT_MS / 1000} seconds.`;
+  if (speed.error !== null) return "Your code raised an error.";
+  if (!speed.passed) return "Finished, with the wrong answer.";
+  return `Passed in ${formatSeconds(speed.seconds ?? 0)}.`;
+}
+
+export function formatSeconds(seconds: number): string {
+  return seconds < 0.01 ? "under 0.01 s" : `${seconds.toFixed(2)} s`;
 }
 
 export function historyLine(submission: SubmissionOut): string {

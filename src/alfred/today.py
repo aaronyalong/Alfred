@@ -3,7 +3,9 @@
 Rules, not a model call, so the page is free and instant. At most one step of each kind:
 1. Questions: a mixed set in the track with the most missed questions; else in a track that
    is under way; else the first topic of a track not started; else a refresher.
-2. Coding: the problem last tried and not solved; else the next one never tried.
+2. Coding: the problem last tried and not solved; else a solved one that is due again (a
+   week after it was first solved, then a month after each later time); else the next one
+   never tried.
 3. A mock interview: one started in the last week and not finished; else a new one, if none
    was started in the last week.
 4. "About you": a round under way; else one not started; else the round with the most
@@ -48,6 +50,10 @@ from alfred.mock import Problem, Role, Stage
 from alfred.questions import Feedback, Rating
 
 MOCK_EVERY = timedelta(days=7)
+# A solved coding problem comes back this long after the first day it was solved, then this
+# long after each later one. Not spaced repetition proper (Phase 6), but it stops a solved
+# problem from being gone for good.
+SOLVE_AGAIN_AFTER = (timedelta(days=7), timedelta(days=30))
 ACTIVITY_DAYS = 105  # 15 weeks, shown as a grid
 WEAK_SPOTS = 4
 
@@ -149,7 +155,7 @@ def today(session: Session, since: datetime, at: datetime | None = None) -> Toda
     quiz = {track.id: mix.candidates(session, track.id) for track in tracks}
     found = [
         _quiz_step(tracks, quiz),
-        _coding_step(tracks),
+        _coding_step(tracks, at),
         _mock_step(tracks, at),
         _round_step(session),
     ]
@@ -313,22 +319,40 @@ def _solved(record: CodingProblemRecord) -> bool:
     return any(s.outcome is Outcome.PASSED for s in record.submissions)
 
 
-def _coding_step(tracks: list[Space]) -> Step | None:
+def due_again(record: CodingProblemRecord, at: datetime | None = None) -> bool:
+    """A solved problem that has waited long enough to be worth solving again."""
+    passes = [s.created_at for s in record.submissions if s.outcome is Outcome.PASSED]
+    if not passes:
+        return False
+    days = len({solved.date() for solved in passes})
+    wait = SOLVE_AGAIN_AFTER[min(days, len(SOLVE_AGAIN_AFTER)) - 1]
+    return (at or now()) - passes[-1] >= wait
+
+
+def _coding_step(tracks: list[Space], at: datetime) -> Step | None:
     problems = [p for track in tracks for p in track.coding_problems]
     open_ones = [p for p in problems if not _solved(p)]
-    if not open_ones:
-        return None
     tried = [p for p in open_ones if p.submissions]
-    record = max(tried, key=lambda p: p.submissions[-1].created_at) if tried else open_ones[0]
-    problem = CodingProblem.model_validate(record.data)
+    due = [p for p in problems if due_again(p, at)]
     solved = len(problems) - len(open_ones)
-    what = f"{problem.pattern.label}, {problem.difficulty.value}."
+    if tried:
+        record = max(tried, key=lambda p: p.submissions[-1].created_at)
+        why = "You tried it and haven't solved it yet."
+    elif due:
+        # The one left longest. Its last submission passed, or it wouldn't be due.
+        record = min(due, key=lambda p: p.submissions[-1].created_at)
+        days = (at - record.submissions[-1].created_at).days
+        why = f"You solved it {days} days ago. Solve it again from the starter code."
+    elif open_ones:
+        record = open_ones[0]
+        why = f"{solved} of {len(problems)} solved so far."
+    else:
+        return None
+    problem = CodingProblem.model_validate(record.data)
     return Step(
         kind=StepKind.CODING,
         title=problem.title,
-        reason=f"{what} You tried it and haven't solved it yet."
-        if tried
-        else f"{what} {solved} of {len(problems)} solved so far.",
+        reason=f"{problem.pattern.label}, {problem.difficulty.value}. {why}",
         space_id=record.space_id,
         target_id=record.id,
         preview=next(

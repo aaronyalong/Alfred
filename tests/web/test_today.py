@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -6,7 +7,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from alfred import today
-from alfred.db.models import MockInterview, MockStatus
+from alfred.db.models import (
+    CodeSubmission,
+    CodingProblemRecord,
+    MockInterview,
+    MockStatus,
+    Outcome,
+)
 from alfred.db.session import Sessions
 from alfred.worker import Worker
 from tests.test_coding import GOOD, write
@@ -141,6 +148,56 @@ def test_coding_suggests_the_problem_being_tried_until_it_is_solved(
     submit(double, "passed", 4)
     assert step(client, "coding") is None
     assert plan(client)["tracks"][0]["coding_solved"] == 2
+    assert [p["due_again"] for p in drills(client)["coding"]] == [False, False]
+
+
+def test_a_solved_problem_comes_back_after_a_week_then_after_a_month(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    write(track_dir, "double", GOOD)
+    write(track_dir, "triple", GOOD.replace("Double it", "Triple it"))
+    with (track_dir / "track.toml").open("a") as f:
+        f.write('coding = ["double", "triple"]\n')
+    load(sessions, track_dir)
+    double, _ = drills(client)["coding"]
+    start = datetime.now(UTC)
+
+    def coding(days: int) -> str:
+        with sessions() as session:
+            at = start + timedelta(days=days)
+            found = next(s for s in today.today(session, at, at=at).steps if s.kind == "coding")
+            return f"{found.title}: {found.reason}"
+
+    def solve(days: int) -> None:
+        with sessions.begin() as session:
+            record = session.get(CodingProblemRecord, uuid.UUID(double["id"]))
+            assert record
+            record.submissions.append(
+                CodeSubmission(
+                    code="x",
+                    outcome=Outcome.PASSED,
+                    passed=4,
+                    total=4,
+                    created_at=start + timedelta(days=days),
+                )
+            )
+
+    solve(0)
+    assert coding(6) == "Triple it: Hashing, easy. 1 of 2 solved so far."
+    # A week on, the solved problem comes before the one never tried.
+    assert coding(8) == (
+        "Double it: Hashing, easy. You solved it 8 days ago. Solve it again from the starter code."
+    )
+    with sessions() as session:
+        record = session.get(CodingProblemRecord, uuid.UUID(double["id"]))
+        assert record
+        assert not today.due_again(record, start + timedelta(days=6))
+        assert today.due_again(record, start + timedelta(days=7))
+
+    solve(8)  # solved a second time: next due a month later
+    assert coding(20).startswith("Triple it")
+    assert coding(37).startswith("Triple it")
+    assert coding(38).startswith("Double it: Hashing, easy. You solved it 30 days ago.")
 
 
 def test_a_mock_interview_is_suggested_weekly_and_one_under_way_comes_first(

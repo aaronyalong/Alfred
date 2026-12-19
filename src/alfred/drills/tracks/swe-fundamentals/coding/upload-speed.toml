@@ -75,3 +75,14 @@ expected = 5
 [[tests]]
 args = [[1000000000], 2]
 expected = 500000000
+
+[speed]
+note = "10,000 files of up to a billion megabytes"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(9)
+    return [[rng.randrange(1, 10**9) for _ in range(10_000)], 30_000]
+"""

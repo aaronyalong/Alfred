@@ -15,7 +15,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from alfred.coding import Case, Compare, Difficulty, Pattern
+from alfred.coding import Case, Compare, Difficulty, Pattern, Shape, Speed
 from alfred.db.models import (
     DocumentStatus,
     FeedbackStatus,
@@ -160,7 +160,8 @@ class CodingSummary(BaseModel):
     pattern_label: str
     difficulty: Difficulty
     submissions: int
-    solved: bool  # some submission passed every case
+    solved: bool  # some submission passed every case and the speed test
+    due_again: bool  # solved long enough ago to be worth solving again
 
 
 class SpaceDetail(BaseModel):
@@ -222,8 +223,11 @@ class CodingDetail(CodingSummary):
     complexity: str
     hints: list[str]
     compare: Compare
+    params: list[Shape]  # which arguments are linked lists or trees; empty: none
+    returns: Shape
     examples: list[Case]
     tests: list[Case]
+    speed: Speed | None  # run after every case passes: one large input, timed
     last_code: str | None  # the latest submission's code
     history: list[SubmissionOut]  # newest first
 

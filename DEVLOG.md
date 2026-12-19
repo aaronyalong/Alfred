@@ -4,6 +4,57 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-17: Coding round two: lists, trees, a speed test, and problems that come back
+
+Twelve more problems, 22 in all across 17 patterns, and three things the first ten lacked.
+
+**Linked lists and trees.** A case still writes its arguments as JSON: a list is
+`[1, 2, 3]`, a tree is level by level with a gap where a child is missing (`"null"` in the
+files, since TOML has no null). A problem names which arguments and results are which
+(`params`, `returns`), and the harness builds `ListNode`s and `TreeNode`s before the call and
+flattens the result after it. The candidate's own node class works too: only the fields are
+read. A result that isn't a node, or a list that loops back on itself, gets a sentence
+saying so instead of a wrong answer.
+
+**A speed test per problem.** Ten cases of a few items can't tell an O(n) answer from an
+O(n²) one. Each problem now has one large input, run only after every case passes, with
+5 seconds to finish.
+- The input isn't stored. The problem file holds a few lines of Python (`make()`) that build
+  it, seeded so it is the same every time, and the reference solution gives the expected
+  answer. Both run in the browser beside the candidate's code.
+- It counts as one more check on a submission. Right but too slow is recorded as "Too slow"
+  and isn't solved.
+- Each input was sized against a brute-force solution written for the purpose (kept out of
+  the repo): all of them pass the ordinary cases, which also checks the cases against a
+  second implementation, and none finishes the speed test in 12 s natively. The references
+  take 0.15 s or less in a real browser.
+- Where there is no slower approach worth catching (tree depth, removing a list node), the
+  speed test is just a large input. It still catches recursion that goes too deep.
+
+**Found by running all 22 in a real browser:**
+- Pyodide crashed on the linked-list problems with the reference solution. The solution is a
+  loop; the crash came when the 100,000 nodes were freed, since Python frees a chain of
+  objects by nesting a call per object and the browser's stack is small. The harness now
+  cuts every node loose from the next once the result is read, so they are freed one at a
+  time.
+- When Python itself goes down, the worker can't be used again. The page now says what
+  happened and loads Python again for the next run, instead of failing every run after it.
+- Recursion through `lru_cache` crashes somewhere between 250 and 400 calls deep in the
+  browser; plain recursion reaches Python's own limit of 1,000 and raises the usual
+  RecursionError. So the two speed tests that invite cached recursion (fewest stamps,
+  longest shared path) are sized to stay under 200 deep, and the crash message says the
+  browser has less room than Python on your machine. Not fixed: the limit itself.
+
+**Solved problems come back.** A problem is due again a week after the first day it was
+solved, then a month after each later one. The plan picks, in order: a problem tried and not
+solved, a solved one that is due, the next one never tried. A due problem's page offers to
+start from the starter code. This is a fixed schedule, not spaced repetition (Phase 6).
+
+**Not built:** a review of the submitted code by Claude; Dijkstra, tries and more hard
+problems; a second language.
+
+---
+
 ## 2026-12-17: Home: Alfred in the middle
 
 The first home page built on the plan below was a plain list of steps. It had lost the

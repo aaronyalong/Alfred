@@ -1,0 +1,77 @@
+title = "The longest chain of command"
+pattern = "tree"
+difficulty = "easy"
+function = "chain_length"
+complexity = "O(n) time, O(height) extra space"
+params = ["tree"]
+statement = """
+In this company everyone has at most two direct reports, so the org chart is a binary tree \
+with the CEO at the root.
+
+Write `chain_length(root)`. Return the number of people on the longest chain from the CEO \
+down through direct reports, counting both ends. An empty chart (`None`) has length 0.
+
+- The examples write a chart level by level, left to right, with `None` where a report is \
+missing: `[1, 2, 3, None, 4]` is 1 with reports 2 and 3, where 2 has only a right report, 4. \
+Your function gets a `TreeNode`, not a list.
+- A chart has up to 100,000 people and at most 200 levels.
+"""
+starter = """
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+
+
+def chain_length(root: TreeNode | None) -> int:
+    ...
+"""
+solution = """
+def chain_length(root: TreeNode | None) -> int:
+    if root is None:
+        return 0
+    return 1 + max(chain_length(root.left), chain_length(root.right))
+"""
+hints = [
+  "What is the answer for a chart with one person? For no one at all?",
+  "If you knew the longest chain under each of a person's two reports, what would the longest chain from that person be?",
+  "It is one more than the longer of the two. That sentence is the whole function, with the empty chart as the stopping case.",
+]
+
+[[examples]]
+args = [[1, 2, 3, "null", 4]]
+expected = 3
+explanation = "1, then 2, then 4."
+
+[[examples]]
+args = [[]]
+expected = 0
+explanation = "No one is on the chart."
+
+[[tests]]
+args = [[9]]
+expected = 1
+
+[[tests]]
+args = [[1, 2, "null", 3, "null", 4]]
+expected = 4
+
+[[tests]]
+args = [[1, "null", 2, "null", 3]]
+expected = 3
+
+[[tests]]
+args = [[5, 3, 8, 1, 4, 7, 9]]
+expected = 3
+
+[[tests]]
+args = [[1, 2, 3, 4, "null", "null", 5, "null", "null", 6]]
+expected = 4
+
+[speed]
+note = "a chart of 100,000 people"
+make = """
+def make():
+    return [list(range(1, 100_001))]
+"""

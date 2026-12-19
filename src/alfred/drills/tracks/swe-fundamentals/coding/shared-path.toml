@@ -1,0 +1,88 @@
+title = "The longest shared path"
+pattern = "dynamic_programming"
+difficulty = "medium"
+function = "longest_shared"
+complexity = "O(n × m) time, O(m) extra space"
+statement = """
+Two visitors each clicked through a site, and their paths are lists of page names. An analyst \
+wants the longest sequence of pages that both visited in the same order. The pages don't have \
+to be back to back in either path: other pages may sit between them.
+
+Write `longest_shared(first, second)`. Return the length of the longest such sequence, or 0 \
+if the paths share no page.
+
+- Each path has up to 1,000 pages. A page can appear more than once in a path.
+"""
+starter = """
+def longest_shared(first: list[str], second: list[str]) -> int:
+    ...
+"""
+solution = """
+def longest_shared(first: list[str], second: list[str]) -> int:
+    # best[j]: the answer for the pages of `first` read so far and the first j of `second`.
+    best = [0] * (len(second) + 1)
+    for page in first:
+        diagonal = 0  # the previous row's best[j - 1]
+        for j, other in enumerate(second, start=1):
+            above = best[j]
+            best[j] = diagonal + 1 if page == other else max(above, best[j - 1])
+            diagonal = above
+    return best[-1]
+"""
+hints = [
+  "Look at the last page of each path. If they are the same page, it can end a shared sequence.",
+  "If they differ, at least one of those two pages isn't used. Drop one or the other and keep the better result.",
+  "That gives a table: the answer for the first i pages of one path and the first j of the other. Plain recursion solves the same pairs again and again.",
+  "Recursion with a cache costs the same, but on paths of 1,000 pages it goes about 2,000 calls deep, past Python's limit. A table filled row by row with loops has no such limit.",
+]
+
+[[examples]]
+args = [["home", "search", "item", "cart", "pay"], ["home", "item", "help", "pay"]]
+expected = 3
+explanation = "home, item, pay."
+
+[[examples]]
+args = [["a", "b"], ["c"]]
+expected = 0
+explanation = "The paths have no page in common."
+
+[[tests]]
+args = [[], ["x"]]
+expected = 0
+
+[[tests]]
+args = [["x"], ["x"]]
+expected = 1
+
+[[tests]]
+args = [["a", "b", "c"], ["c", "b", "a"]]
+expected = 1
+
+[[tests]]
+args = [["a", "b", "a", "b"], ["b", "a", "b", "a"]]
+expected = 3
+
+[[tests]]
+args = [["a", "a", "a"], ["a", "a"]]
+expected = 2
+
+[[tests]]
+args = [["k", "l", "m", "n"], ["k", "l", "m", "n"]]
+expected = 4
+
+[[tests]]
+args = [["x", "a", "y", "b", "z", "c"], ["a", "b", "c", "x", "y", "z"]]
+expected = 3
+
+[speed]
+note = "two paths of 100 pages"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(20)
+    pages = [f"/page/{n}" for n in range(20)]
+    # Short enough for recursion with a cache; far too long for recursion without one.
+    return [[rng.choice(pages) for _ in range(100)], [rng.choice(pages) for _ in range(100)]]
+"""

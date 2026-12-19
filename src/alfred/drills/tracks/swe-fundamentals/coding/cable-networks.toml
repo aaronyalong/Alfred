@@ -1,0 +1,94 @@
+title = "Networks left after each cable"
+pattern = "union_find"
+difficulty = "medium"
+function = "networks_after"
+complexity = "Nearly O(n + c) time for c cables, O(n) extra space"
+statement = """
+An office has `n` computers, numbered 0 to `n - 1`, and none are connected yet. Cables are \
+laid one at a time, each joining two computers. Computers that can reach each other through \
+cables form one network; a computer with no cables is a network of one.
+
+Write `networks_after(n, cables)`. `cables` is a list of `[a, b]` pairs in the order they are \
+laid. Return a list with one number per cable: how many separate networks there are once that \
+cable is in.
+
+- `n` is between 1 and 100,000, and there are up to 100,000 cables.
+- A cable may join two computers that are already connected, or a computer to itself. Then \
+nothing changes.
+"""
+starter = """
+def networks_after(n: int, cables: list[list[int]]) -> list[int]:
+    ...
+"""
+solution = """
+def networks_after(n: int, cables: list[list[int]]) -> list[int]:
+    leader = list(range(n))  # each computer points toward its network's leader
+
+    def find(x: int) -> int:
+        while leader[x] != x:
+            leader[x] = leader[leader[x]]  # shorten the chain on the way up
+            x = leader[x]
+        return x
+
+    networks = n
+    counts = []
+    for a, b in cables:
+        first, second = find(a), find(b)
+        if first != second:
+            leader[first] = second
+            networks -= 1
+        counts.append(networks)
+    return counts
+"""
+hints = [
+  "The count changes only when a cable joins two computers that weren't connected: then it drops by one.",
+  "So the real question is whether two computers are already in the same network. Searching the cables each time is too slow.",
+  "Give each network a leader. Every computer points toward its leader; to join two networks, point one leader at the other.",
+  "Following long chains of pointers gets slow. Shorten them as you walk: point each computer you pass closer to the leader.",
+]
+
+[[examples]]
+args = [5, [[0, 1], [2, 3], [1, 0], [1, 2]]]
+expected = [4, 3, 3, 2]
+explanation = "The third cable joins two computers that are already connected. Computer 4 stays a network of its own."
+
+[[examples]]
+args = [3, []]
+expected = []
+explanation = "No cables, so nothing to report."
+
+[[tests]]
+args = [1, [[0, 0]]]
+expected = [1]
+
+[[tests]]
+args = [2, [[0, 1], [1, 0]]]
+expected = [1, 1]
+
+[[tests]]
+args = [4, [[0, 1], [1, 2], [2, 3]]]
+expected = [3, 2, 1]
+
+[[tests]]
+args = [4, [[0, 1], [2, 3], [0, 2], [1, 3]]]
+expected = [3, 2, 1, 1]
+
+[[tests]]
+args = [6, [[5, 4], [3, 3], [0, 5], [4, 0]]]
+expected = [5, 5, 4, 4]
+
+[[tests]]
+args = [3, [[0, 1], [0, 1], [0, 2], [1, 2]]]
+expected = [2, 2, 1, 1]
+
+[speed]
+note = "100,000 computers and 100,000 cables"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(19)
+    cables = [[rng.randrange(100_000), rng.randrange(100_000)] for _ in range(100_000)]
+    return [100_000, cables]
+"""

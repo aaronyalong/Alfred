@@ -1,0 +1,90 @@
+title = "The peak in every window"
+pattern = "sliding_window"
+difficulty = "hard"
+function = "window_peaks"
+complexity = "O(n) time, O(k) extra space"
+statement = """
+A dashboard charts a server's load, one reading a second. Above it runs a smoothed line: for \
+every `k` consecutive readings, the highest one.
+
+Write `window_peaks(loads, k)`. Return a list with the highest reading of each window of `k` \
+consecutive readings, from the first window to the last. That is `len(loads) - k + 1` numbers.
+
+- `loads` has between 1 and 100,000 integers, and `k` is between 1 and `len(loads)`.
+"""
+starter = """
+def window_peaks(loads: list[int], k: int) -> list[int]:
+    ...
+"""
+solution = """
+from collections import deque
+
+
+def window_peaks(loads: list[int], k: int) -> list[int]:
+    peaks = []
+    candidates = deque()  # positions that could still be a peak; their loads decrease
+    for i, load in enumerate(loads):
+        while candidates and loads[candidates[-1]] <= load:
+            candidates.pop()
+        candidates.append(i)
+        if candidates[0] <= i - k:
+            candidates.popleft()
+        if i >= k - 1:
+            peaks.append(loads[candidates[0]])
+    return peaks
+"""
+hints = [
+  "Taking each window's maximum from scratch is O(n × k). What carries over from one window to the next?",
+  "A reading can never be a peak again once a later reading is at least as high: the later one stays in the window longer.",
+  "Keep the positions that could still be a peak in a double-ended queue. Their loads decrease from front to back, so the front is the current peak. Drop the front when it slides out of the window.",
+  "A heap works too, in O(n log n): leave out-of-window entries in it and skip them when they reach the top.",
+]
+
+[[examples]]
+args = [[3, 1, 4, 1, 5, 9, 2], 3]
+expected = [4, 4, 5, 9, 9]
+explanation = "The windows are [3, 1, 4], [1, 4, 1], [4, 1, 5], [1, 5, 9] and [5, 9, 2]."
+
+[[examples]]
+args = [[7, 2], 1]
+expected = [7, 2]
+explanation = "With windows of one, every reading is its own peak."
+
+[[tests]]
+args = [[5], 1]
+expected = [5]
+
+[[tests]]
+args = [[1, 2, 3, 4], 4]
+expected = [4]
+
+[[tests]]
+args = [[9, 8, 7, 6, 5], 2]
+expected = [9, 8, 7, 6]
+
+[[tests]]
+args = [[1, 2, 3, 4, 5], 2]
+expected = [2, 3, 4, 5]
+
+[[tests]]
+args = [[4, 4, 4, 4], 3]
+expected = [4, 4]
+
+[[tests]]
+args = [[-3, -1, -2, -5, -4], 2]
+expected = [-1, -1, -2, -4]
+
+[[tests]]
+args = [[2, 9, 1, 1, 1, 8, 1], 3]
+expected = [9, 9, 1, 8, 8]
+
+[speed]
+note = "100,000 readings, in windows of 50,000"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(22)
+    return [[rng.randrange(0, 10_000) for _ in range(100_000)], 50_000]
+"""

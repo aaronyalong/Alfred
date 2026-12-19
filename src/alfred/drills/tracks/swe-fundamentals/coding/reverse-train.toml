@@ -1,0 +1,79 @@
+title = "Turn the train around"
+pattern = "linked_list"
+difficulty = "easy"
+function = "reverse_train"
+complexity = "O(n) time, O(1) extra space"
+params = ["linked_list"]
+returns = "linked_list"
+statement = """
+A train is a chain of cars, and each car knows only the car coupled behind it. At a dead-end \
+station the train has to leave the way it came, so the last car becomes the first.
+
+Write `reverse_train(head)`. `head` is the first car, a `ListNode`, or `None` for an empty \
+track. Return the first car of the train in the opposite order.
+
+- The examples write a train as a list of car numbers, front first: `[3, 1, 4]` is car 3, then \
+1, then 4. Your function gets and returns nodes, not lists.
+- A train has up to 100,000 cars, too many for a function that calls itself once per car.
+"""
+starter = """
+# class ListNode:
+#     def __init__(self, val=0, next=None):
+#         self.val = val
+#         self.next = next
+
+
+def reverse_train(head: ListNode | None) -> ListNode | None:
+    ...
+"""
+solution = """
+def reverse_train(head: ListNode | None) -> ListNode | None:
+    front = None  # the first car of the part already turned around
+    while head is not None:
+        behind = head.next
+        head.next = front
+        front, head = head, behind
+    return front
+"""
+hints = [
+  "Walk the train once. At each car, the only thing to change is which car it points to.",
+  "Before you repoint a car, remember the car behind it, or the rest of the train is lost.",
+  "Keep two names: the first car of the part already reversed (None at the start) and the car you're on.",
+]
+
+[[examples]]
+args = [[3, 1, 4]]
+expected = [4, 1, 3]
+explanation = "Car 4 was last, so it leads. Car 3 ends up at the back."
+
+[[examples]]
+args = [[]]
+expected = []
+explanation = "An empty track stays empty."
+
+[[tests]]
+args = [[7]]
+expected = [7]
+
+[[tests]]
+args = [[1, 2]]
+expected = [2, 1]
+
+[[tests]]
+args = [[5, 5, 2, 9, 9]]
+expected = [9, 9, 2, 5, 5]
+
+[[tests]]
+args = [[1, 2, 3, 4, 5, 6]]
+expected = [6, 5, 4, 3, 2, 1]
+
+[[tests]]
+args = [[0, -1]]
+expected = [-1, 0]
+
+[speed]
+note = "a train of 100,000 cars"
+make = """
+def make():
+    return [list(range(100_000))]
+"""

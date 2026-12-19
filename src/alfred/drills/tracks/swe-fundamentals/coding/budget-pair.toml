@@ -73,3 +73,15 @@ expected = 14
 [[tests]]
 args = [[10, 11, 12], 22]
 expected = 22
+
+[speed]
+note = "100,000 prices"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(1)
+    prices = sorted(rng.randrange(1, 10**9) for _ in range(100_000))
+    return [prices, 10**9]
+"""

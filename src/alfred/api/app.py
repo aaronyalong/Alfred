@@ -403,8 +403,11 @@ def get_coding(problem_id: uuid.UUID, db: Db) -> CodingDetail:
         complexity=problem.complexity,
         hints=problem.hints,
         compare=problem.compare,
+        params=problem.params,
+        returns=problem.returns,
         examples=problem.examples,
         tests=problem.tests,
+        speed=problem.speed,
         last_code=latest.code if latest else None,
         history=[_submission_out(s) for s in reversed(record.submissions[-HISTORY:])],
     )
@@ -412,12 +415,12 @@ def get_coding(problem_id: uuid.UUID, db: Db) -> CodingDetail:
 
 @router.post("/coding/{problem_id}/submissions", status_code=status.HTTP_201_CREATED)
 def submit_code(problem_id: uuid.UUID, body: SubmissionIn, db: Db) -> SubmissionOut:
-    """Records code the browser ran against every case, with its result."""
+    """Records code the browser ran against every case and the speed test, with its result."""
     record = _get(db, CodingProblemRecord, problem_id)
-    cases = len(CodingProblem.model_validate(record.data).cases())
-    if body.total != cases:
+    checks = CodingProblem.model_validate(record.data).checks
+    if body.total != checks:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, f"This problem has {cases} cases."
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"This problem has {checks} checks."
         )
     submission = CodeSubmission(
         code=body.code, outcome=body.outcome, passed=body.passed, total=body.total
@@ -440,6 +443,7 @@ def _coding_summary(record: CodingProblemRecord) -> dict[str, Any]:
         "difficulty": problem.difficulty,
         "submissions": len(record.submissions),
         "solved": any(s.outcome is Outcome.PASSED for s in record.submissions),
+        "due_again": today.due_again(record),
     }
 
 

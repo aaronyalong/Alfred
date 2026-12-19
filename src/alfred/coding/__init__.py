@@ -2,7 +2,8 @@
 
 A track may have a `coding/` folder with one `<id>.toml` per problem, listed in order by
 `coding = [...]` in `track.toml`. Each has a statement, starter code, a reference solution,
-visible examples and hidden tests.
+visible examples, hidden tests and a speed test: one large input, made by code, that a
+solution of the wrong complexity can't finish in time.
 
 The candidate's code runs in their own browser (Pyodide, Python compiled to WebAssembly), in
 `web/src/coding/harness.py`, so Alfred never runs untrusted code on its server. The tests
@@ -37,6 +38,13 @@ class Pattern(StrEnum):
     BFS = "bfs"
     TOPOLOGICAL_SORT = "topological_sort"
     DYNAMIC_PROGRAMMING = "dynamic_programming"
+    LINKED_LIST = "linked_list"
+    TREE = "tree"
+    PREFIX_SUM = "prefix_sum"
+    GREEDY = "greedy"
+    DFS = "dfs"
+    UNION_FIND = "union_find"
+    BACKTRACKING = "backtracking"
 
     @property
     def label(self) -> str:
@@ -54,6 +62,13 @@ _PATTERN_LABELS = {
     Pattern.BFS: "Breadth-first search",
     Pattern.TOPOLOGICAL_SORT: "Topological sort",
     Pattern.DYNAMIC_PROGRAMMING: "Dynamic programming",
+    Pattern.LINKED_LIST: "Linked lists",
+    Pattern.TREE: "Trees",
+    Pattern.PREFIX_SUM: "Prefix sums",
+    Pattern.GREEDY: "Greedy",
+    Pattern.DFS: "Depth-first search",
+    Pattern.UNION_FIND: "Union-find",
+    Pattern.BACKTRACKING: "Backtracking",
 }
 
 
@@ -71,6 +86,18 @@ class Compare(StrEnum):
     FLOAT = "float"  # numbers within a small tolerance
 
 
+class Shape(StrEnum):
+    """What an argument or the result is. Cases write a linked list or a tree as a plain
+    list; the harness builds the nodes before the call and flattens the result after it."""
+
+    PLAIN = "plain"
+    LINKED_LIST = "linked_list"  # [1, 2, 3] is 1 -> 2 -> 3
+    TREE = "tree"  # level by level, with None where a child is missing
+
+
+GAP = "null"  # how a file writes a tree's missing child: TOML has no null
+
+
 class _Frozen(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -81,6 +108,14 @@ class Case(_Frozen):
     args: list[Any]
     expected: Any
     explanation: str = ""  # examples only: why this is the answer
+
+
+class Speed(_Frozen):
+    """The speed test: one large input, built in the browser by the problem's own code, so
+    nothing large is stored or sent. The reference solution gives the expected answer."""
+
+    note: str  # the input in words, e.g. "100,000 tickets"
+    make: str  # Python that defines make(), which returns the arguments as a list
 
 
 class CodingProblem(_Frozen):
@@ -95,8 +130,44 @@ class CodingProblem(_Frozen):
     complexity: str  # of the reference solution, e.g. "O(n) time, O(1) extra space"
     hints: list[str] = Field(default_factory=list)  # shown one at a time, smallest first
     compare: Compare = Compare.EXACT
+    params: list[Shape] = Field(default_factory=list)  # one per argument; empty: all plain
+    returns: Shape = Shape.PLAIN
     examples: list[Case] = Field(min_length=1)  # shown with the statement
     tests: list[Case] = Field(min_length=3)  # hidden until run
+    speed: Speed | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _gaps(cls, data: Any) -> Any:
+        """A tree's missing children, written "null" in the files, become None."""
+        if not isinstance(data, dict):
+            return data
+        params = list(data.get("params") or [])
+        returns = data.get("returns", Shape.PLAIN)
+
+        def gaps(value: Any) -> Any:
+            if not isinstance(value, list):
+                return value
+            return [None if item == GAP else item for item in value]
+
+        def fix(case: Any) -> Any:
+            if not isinstance(case, dict):
+                return case
+            fixed = dict(case)
+            if isinstance(case.get("args"), list):
+                fixed["args"] = [
+                    gaps(arg) if n < len(params) and params[n] == Shape.TREE else arg
+                    for n, arg in enumerate(case["args"])
+                ]
+            if returns == Shape.TREE and "expected" in case:
+                fixed["expected"] = gaps(case["expected"])
+            return fixed
+
+        fixed = dict(data)
+        for name in ("examples", "tests"):
+            if isinstance(data.get(name), list):
+                fixed[name] = [fix(case) for case in data[name]]
+        return fixed
 
     @model_validator(mode="after")
     def _check(self) -> "CodingProblem":
@@ -115,6 +186,12 @@ class CodingProblem(_Frozen):
         arity = {len(case.args) for case in [*self.examples, *self.tests]}
         if len(arity) > 1:
             errors.append(f"cases pass different numbers of arguments: {sorted(arity)}")
+        elif self.params and {len(self.params)} != arity:
+            errors.append(f"params lists {len(self.params)} arguments; the cases pass {min(arity)}")
+        if self.speed and not re.search(r"^def make\(\)", self.speed.make, re.MULTILINE):
+            errors.append("the speed test doesn't define make()")
+        if self.speed and not self.speed.note.strip():
+            errors.append("the speed test's note is empty")
         if errors:
             raise ValueError("; ".join(errors))
         return self
@@ -122,6 +199,15 @@ class CodingProblem(_Frozen):
     def cases(self) -> list[Case]:
         """Every case, examples first: what a submission runs."""
         return [*self.examples, *self.tests]
+
+    def shapes(self) -> dict[str, Any]:
+        """The harness's `shapes` argument."""
+        return {"params": [s.value for s in self.params], "returns": self.returns.value}
+
+    @property
+    def checks(self) -> int:
+        """What a submission is out of: every case, and the speed test if there is one."""
+        return len(self.cases()) + (1 if self.speed else 0)
 
 
 def read_coding(folder: Path, ids: list[str]) -> tuple[CodingProblem, ...]:

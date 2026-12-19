@@ -229,6 +229,7 @@ test("coding problems are listed by pattern, with what's solved", async () => {
     difficulty: "easy",
     submissions: 0,
     solved: false,
+    due_again: false,
   } as const;
   serve({
     "GET /api/spaces/t1": () => ({

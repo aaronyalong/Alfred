@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import type { CodingDetail } from "../api/client";
-import type { Job, Report } from "../coding/runner";
+import type { Job, Report, SpeedJob, SpeedReport } from "../coding/runner";
 import { serve } from "../test-api";
 import { CodingPage } from "./CodingPage";
 
@@ -20,14 +20,21 @@ vi.mock("../components/CodeEditor", () => ({
 }));
 
 const runs: Job[] = [];
+const speedRuns: SpeedJob[] = [];
 let answer: (job: Job) => Report = () => ({ error: null, results: [] });
+let speedAnswer: SpeedReport = { error: null, passed: true, seconds: 0.25 };
 vi.mock("../coding/runner", () => ({
+  SPEED_LIMIT_MS: 5000,
   runner: {
     loaded: true,
     load: async () => undefined,
     run: async (job: Job) => {
       runs.push(job);
       return answer(job);
+    },
+    speed: async (job: SpeedJob) => {
+      speedRuns.push(job);
+      return speedAnswer;
     },
   },
 }));
@@ -40,6 +47,7 @@ const problem: CodingDetail = {
   difficulty: "easy",
   submissions: 0,
   solved: false,
+  due_again: false,
   space_id: "t1",
   space_name: "SWE fundamentals",
   function: "best_pair",
@@ -49,6 +57,9 @@ const problem: CodingDetail = {
   complexity: "O(n) time, O(1) extra space",
   hints: ["Use that the list is sorted.", "Move one end at a time."],
   compare: "exact",
+  params: [],
+  returns: "plain",
+  speed: null,
   examples: [{ args: [[10, 20, 30, 40], 55], expected: 50, explanation: "10 + 40." }],
   tests: [
     { args: [[1, 2], 3], expected: 3, explanation: "" },
@@ -75,6 +86,7 @@ function renderProblem() {
 
 beforeEach(() => {
   runs.length = 0;
+  speedRuns.length = 0;
   localStorage.clear();
 });
 
@@ -180,4 +192,100 @@ test("the last submission's code comes back, and code that loops forever is stop
   );
   await user.click(screen.getByRole("button", { name: "Submit" }));
   expect(await screen.findByText(/ran longer than the time limit/)).toBeInTheDocument();
+});
+
+const timed: CodingDetail = {
+  ...problem,
+  params: ["linked_list", "plain"],
+  returns: "linked_list",
+  speed: { note: "100,000 prices", make: "def make(): ..." },
+};
+
+function serveTimed(extra: Partial<CodingDetail> = {}) {
+  const sent: unknown[] = [];
+  serve({
+    "GET /api/coding/c1": () => ({ ...timed, ...extra }),
+    "POST /api/coding/c1/submissions": async (request) => {
+      const body = (await request.json()) as { outcome: string; passed: number; total: number };
+      sent.push(body);
+      return { id: "s1", created_at: "2026-12-17T10:00:00Z", ...body };
+    },
+  });
+  return sent;
+}
+
+test("once every case passes, the speed test runs and counts as one more check", async () => {
+  const user = userEvent.setup();
+  const sent = serveTimed();
+  answer = () => ({ error: null, results: [pass, pass, pass] });
+  speedAnswer = { error: null, passed: true, seconds: 0.25 };
+  renderProblem();
+
+  expect(await screen.findByText(/your code runs on 100,000 prices, with 5 seconds/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Submit" }));
+
+  expect(
+    await screen.findByText("All 3 cases and the speed test pass. Solved."),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Passed in 0.25 s.")).toBeInTheDocument();
+  expect(runs[0]!.shapes).toEqual({ params: ["linked_list", "plain"], returns: "linked_list" });
+  expect(speedRuns).toEqual([
+    {
+      code: problem.starter,
+      function: "best_pair",
+      solution: problem.solution,
+      make: "def make(): ...",
+      compare: "exact",
+      shapes: { params: ["linked_list", "plain"], returns: "linked_list" },
+    },
+  ]);
+  await vi.waitFor(() =>
+    expect(sent).toEqual([{ code: problem.starter, outcome: "passed", passed: 4, total: 4 }]),
+  );
+});
+
+test("code that is right but too slow is told so, and isn't solved", async () => {
+  const user = userEvent.setup();
+  const sent = serveTimed();
+  answer = () => ({ error: null, results: [pass, pass, pass] });
+  speedAnswer = { error: null, passed: false, seconds: null, timedOut: true };
+  renderProblem();
+
+  await user.click(await screen.findByRole("button", { name: "Submit" }));
+  expect(await screen.findByText(/the speed test was stopped after 5 seconds/)).toHaveClass("bad");
+  expect(screen.getByText("Stopped after 5 seconds.")).toBeInTheDocument();
+  await vi.waitFor(() =>
+    expect(sent).toEqual([{ code: problem.starter, outcome: "timeout", passed: 3, total: 4 }]),
+  );
+});
+
+test("the speed test waits for every case to pass, and examples never run it", async () => {
+  const user = userEvent.setup();
+  const sent = serveTimed();
+  answer = (job) => ({
+    error: null,
+    results: job.cases.map((_, n) => (n === 0 ? pass : { ...pass, passed: false })),
+  });
+  renderProblem();
+
+  await user.click(await screen.findByRole("button", { name: "Run examples" }));
+  expect(await screen.findByText(/The example passes/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Submit" }));
+  expect(await screen.findByText("1 of 3 cases pass.")).toBeInTheDocument();
+  expect(speedRuns).toEqual([]);
+  expect(screen.queryByText("Speed test", { selector: ".case-label" })).not.toBeInTheDocument();
+  await vi.waitFor(() =>
+    expect(sent).toEqual([{ code: problem.starter, outcome: "failed", passed: 1, total: 4 }]),
+  );
+});
+
+test("a solved problem that is due again offers a fresh start", async () => {
+  const user = userEvent.setup();
+  serveTimed({ solved: true, due_again: true, last_code: "def best_pair(p, b): return 50\n" });
+  renderProblem();
+
+  expect(await screen.findByLabelText("Your code")).toHaveValue("def best_pair(p, b): return 50\n");
+  expect(screen.getByText(/it's due again/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Start from the starter code" }));
+  expect(screen.getByLabelText("Your code")).toHaveValue(problem.starter);
 });

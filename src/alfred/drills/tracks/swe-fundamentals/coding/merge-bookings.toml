@@ -11,7 +11,7 @@ continuous busy block once.
 Write `merge_bookings(bookings)`. Return the busy blocks as `[start, end]` pairs, sorted by \
 start. Bookings that overlap or touch (one ends where the next starts) make one block.
 
-- There are up to 10,000 bookings, each with `start < end`.
+- There are up to 100,000 bookings, each with `start < end`.
 """
 starter = """
 def merge_bookings(bookings: list[list[int]]) -> list[list[int]]:
@@ -66,3 +66,18 @@ expected = [[0, 5]]
 [[tests]]
 args = [[[3, 4], [1, 2], [2, 3]]]
 expected = [[1, 4]]
+
+[speed]
+note = "100,000 bookings"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(7)
+    bookings = []
+    for _ in range(100_000):
+        start = rng.randrange(0, 5_000_000)
+        bookings.append([start, start + rng.randrange(1, 60)])
+    return [bookings]
+"""

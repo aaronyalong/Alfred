@@ -1,0 +1,91 @@
+title = "Puddles on the floor"
+pattern = "dfs"
+difficulty = "medium"
+function = "count_puddles"
+complexity = "O(rows × columns) time and space"
+statement = """
+After a leak, a floor plan is marked cell by cell. Each row is a string: `"~"` is wet and \
+`"."` is dry. Wet cells that touch up, down, left or right belong to the same puddle; \
+touching only at a corner doesn't count.
+
+Write `count_puddles(floor)`. Return the number of separate puddles.
+
+- The floor has between 1 and 200 rows, all the same length, between 1 and 200.
+- One puddle can cover thousands of cells, too many for a function that calls itself once \
+per cell.
+"""
+starter = """
+def count_puddles(floor: list[str]) -> int:
+    ...
+"""
+solution = """
+def count_puddles(floor: list[str]) -> int:
+    rows, cols = len(floor), len(floor[0])
+    seen = set()
+    puddles = 0
+    for r in range(rows):
+        for c in range(cols):
+            if floor[r][c] != "~" or (r, c) in seen:
+                continue
+            puddles += 1
+            seen.add((r, c))
+            stack = [(r, c)]  # wet cells of this puddle whose neighbours aren't checked yet
+            while stack:
+                row, col = stack.pop()
+                for nr, nc in ((row + 1, col), (row - 1, col), (row, col + 1), (row, col - 1)):
+                    inside = 0 <= nr < rows and 0 <= nc < cols
+                    if inside and floor[nr][nc] == "~" and (nr, nc) not in seen:
+                        seen.add((nr, nc))
+                        stack.append((nr, nc))
+    return puddles
+"""
+hints = [
+  "Scan the cells in order. Each wet cell you haven't seen yet is a new puddle.",
+  "When you find one, mark every cell of its puddle as seen before you move on, so none of them is counted again.",
+  "To cover a puddle, keep a list of cells to visit: take one off, add its wet neighbours that aren't seen yet. That is recursion's work without the depth limit.",
+]
+
+[[examples]]
+args = [["~~.", ".~.", "..~"]]
+expected = 2
+explanation = "The three wet cells at the top left touch. The one at the bottom right meets them only at a corner."
+
+[[examples]]
+args = [["..."]]
+expected = 0
+explanation = "Nothing is wet."
+
+[[tests]]
+args = [["~"]]
+expected = 1
+
+[[tests]]
+args = [["~.~.~"]]
+expected = 3
+
+[[tests]]
+args = [["~~~", "~.~", "~~~"]]
+expected = 1
+
+[[tests]]
+args = [["~.", ".~"]]
+expected = 2
+
+[[tests]]
+args = [["~.~", "...", "~.~"]]
+expected = 4
+
+[[tests]]
+args = [["~~.~", ".~.~", "..~~", "~..."]]
+expected = 3
+
+[speed]
+note = "a floor of 200 by 200 cells"
+make = """
+import random
+
+
+def make():
+    rng = random.Random(17)
+    return [["".join("~" if rng.random() < 0.55 else "." for _ in range(200)) for _ in range(200)]]
+"""

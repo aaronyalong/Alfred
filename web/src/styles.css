@@ -1537,6 +1537,20 @@ details ul {
   white-space: nowrap;
 }
 
+.speed-line {
+  margin: 0;
+}
+
+/* A solved problem that is due again. */
+.again {
+  border-color: var(--brand);
+  background: var(--brand-wash);
+}
+
+.again p {
+  margin: 0;
+}
+
 .case-call {
   font-family: var(--font-mono);
   font-size: 13px;
@@ -1843,16 +1857,6 @@ details ul {
 
 .week [aria-current] .week-letter {
   color: var(--ink);
-}
-
-/* Text for screen readers only. */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .stats {
