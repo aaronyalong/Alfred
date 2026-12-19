@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from alfred.ingest import Block, BlockKind, Document, Page, SourceFormat, Unit
-from alfred.questions import InterviewKind, InterviewQuestion, Rating, Source
+from alfred.questions import FollowUp, InterviewKind, InterviewQuestion, Rating, Source
 from alfred.questions.generate import GenerationError
 from alfred.questions.interview import Interviewer, untraced_numbers
 from tests.fake_claude import FakeClaude
@@ -140,6 +140,53 @@ def test_a_stronger_answer_with_a_made_up_number_is_left_out() -> None:
         "which I couldn't find in your answer or your material.",
     )
     assert result.covered == (True, False, False)  # padded to one per key point
+
+
+ASKED = FollowUp(question="How much better was hybrid?", answer="About 0.9 against 0.8.")
+
+
+def test_a_follow_up_digs_into_what_was_said_so_far() -> None:
+    coach, fake = interviewer({"done": False, "follow_up": " What did hybrid cost you? "})
+
+    asked = coach.follow_up(QUESTION, "Hybrid only helped the top result.", PROJECT, [ASKED])
+
+    assert asked == "What did hybrid cost you?"
+    request = fake.requests[0]
+    assert "one level deeper" in request["system"]
+    document, said = request["messages"][0]["content"]
+    assert DECISION in document["text"] and document["cache_control"] == {"type": "ephemeral"}
+    assert "<answer>\nHybrid only helped the top result.\n</answer>" in said["text"]
+    assert (
+        '<follow_up number="1">\n<interviewer>How much better was hybrid?</interviewer>\n'
+        "<answer>\nAbout 0.9 against 0.8.\n</answer>\n</follow_up>"
+    ) in said["text"]
+
+
+def test_no_follow_up_when_there_is_nothing_left_to_ask_or_it_repeats_a_question() -> None:
+    def ask(reply: dict[str, Any]) -> str | None:
+        coach, _ = interviewer(reply)
+        return coach.follow_up(QUESTION, "I don't remember.", PROJECT, [ASKED])
+
+    assert ask({"done": True, "follow_up": ""}) is None
+    assert ask({"done": True, "follow_up": "One more?"}) is None  # done wins
+    assert ask({"done": False, "follow_up": "  "}) is None
+    # The same question again, whatever its case and spacing, is not a follow-up.
+    assert ask({"done": False, "follow_up": "how much  better was HYBRID?"}) is None
+    assert ask({"done": False, "follow_up": QUESTION.question.upper()}) is None
+
+
+def test_feedback_reads_the_follow_ups_and_traces_numbers_to_any_answer() -> None:
+    stronger = "I kept vector search: hybrid scored 0.9 against 0.8, and it took 3 weeks."
+    coach, fake = interviewer(feedback(stronger_answer=stronger))
+    took = FollowUp(question="How long did it take?", answer="3 weeks.")
+
+    result = coach.feedback(QUESTION, "Hybrid only helped the top result.", PROJECT, [ASKED, took])
+
+    # "3" is in a follow-up answer, "0.9" in another: neither is made up.
+    assert result.stronger_answer == stronger
+    said = fake.requests[0]["messages"][0]["content"][1]["text"]
+    assert said.count("<follow_up") == 2 and "3 weeks." in said
+    assert "judge the whole exchange" in " ".join(fake.requests[0]["system"].split())
 
 
 def test_numbers_are_traced_to_the_answer_or_the_material() -> None:

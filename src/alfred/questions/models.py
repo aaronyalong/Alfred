@@ -113,6 +113,14 @@ class Feedback(_Frozen):
     notes: tuple[str, ...] = ()  # about the feedback itself, shown to the candidate
 
 
+class FollowUp(_Frozen):
+    """A question the interviewer asked after an answer, to dig one level deeper, and the
+    candidate's reply to it."""
+
+    question: str
+    answer: str | None = None  # None while the candidate hasn't replied
+
+
 class Rejected(_Frozen):
     question: Question
     problems: tuple[str, ...]

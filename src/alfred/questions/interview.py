@@ -6,11 +6,15 @@ about, the real decisions and numbers, and spread the questions across projects.
 question still cites one page with an exact quote, checked by the same code as quiz
 questions.
 
-Feedback: a second call reads the answer against the question's key points and the cited
+Follow-ups: after an answer, the interviewer can ask one question that digs a level deeper
+into what the candidate just said, a few times over. The model words the question; code
+decides how many there may be, and drops one that repeats an earlier question.
+
+Feedback: a last call reads the answers against the question's key points and the cited
 document. It also drafts a stronger version of the answer, which must be built from the
 candidate's own facts. A model can't be trusted to never embellish, so code checks the
 draft's numbers, the most tempting thing to invent ("cut latency by 40%"): each must appear
-in the answer or the material, or the draft is not shown.
+in the candidate's answers or the material, or the draft is not shown.
 """
 
 import html
@@ -28,6 +32,7 @@ from alfred.questions.checks import check_interview_question, normalize
 from alfred.questions.generate import Generator, _format, _Out, _parse, render_document
 from alfred.questions.models import (
     Feedback,
+    FollowUp,
     InterviewKind,
     InterviewQuestion,
     Rating,
@@ -80,10 +85,38 @@ The answer is checked against them.
 
 {_UNTRUSTED}"""
 
+_FOLLOW_UP_SYSTEM = f"""\
+You are interviewing a job candidate about their own work, for practice. You get the \
+document the question is based on (their own material), the question, the key points a \
+strong answer covers (only you can see them), and the conversation so far.
+
+Ask the one follow-up question a sharp, friendly interviewer would ask next:
+- Stay on this topic and go one level deeper into what they just said: the reason behind a \
+choice, the alternative they turned down, how a number was measured, what went wrong, what \
+they would change, what was theirs on a team.
+- If the last answer was vague or generic, ask for the specific: one example, one number, \
+one decision.
+- If a key point hasn't come up yet, ask a question that gives them the chance to bring it \
+up, without stating it.
+- Don't ask again what they have already answered, and don't repeat an earlier question.
+- Ask the way an interviewer speaks: one question, at most 40 words, no list. No praise, no \
+summary of their answer and no feedback: that comes at the end.
+- Never state a fact about their work that is not in the material or in their answers, and \
+never reveal the key points.
+
+follow_up: your question. done: true, with an empty follow_up, only when there is nothing \
+useful left to ask: their answers already cover the key points with specifics, or they \
+have said they don't know or don't remember.
+
+{_UNTRUSTED}"""
+
 _FEEDBACK_SYSTEM = f"""\
 You coach a job candidate who is practicing for an interview. You get a question about \
 their own work, the document it is based on (their own material), the key points a strong \
-answer covers, and the answer they typed.
+answer covers, and the answer they typed. The interviewer may then have asked follow-up \
+questions; if so, you get those and the candidate's replies too, and you judge the whole \
+exchange. A key point counts as covered if any of their answers states it. When a point only \
+came out after a follow-up, say in to_improve that the first answer should have had it.
 
 Judge the answer as a fair, experienced interviewer would:
 - covered: for each key point, in order, whether the answer states its main fact, in any \
@@ -96,17 +129,18 @@ vague to judge).
 - to_improve: up to 3 specific, actionable changes: a missing point, a number worth \
 giving, owning a decision ("I chose", not "we used"), structure (for a behavioral \
 question: situation, task, action, result).
-- stronger_answer: the answer as the candidate could say it in about a minute: at most 150 \
-words, in the first person, keeping their own words where they work. Use only facts from \
-their answer and their material; never invent results, numbers, names or events. Add the \
-missing key points rather than every detail in the material. When there is too little to \
-go on, keep it short and honest.
+- stronger_answer: the first answer as the candidate could say it in about a minute, so \
+that the follow-ups wouldn't be needed: at most 150 words, in the first person, keeping \
+their own words where they work. Use only facts from their answers and their material; \
+never invent results, numbers, names or events. Add the missing key points rather than \
+every detail in the material. When there is too little to go on, keep it short and honest.
 
 Speak to the candidate as "you". Be direct and brief.
 
 {_UNTRUSTED}"""
 
 MAX_POINTS_OF_FEEDBACK = 3
+MAX_FOLLOW_UPS = 2  # after one answer: three levels deep, like a real interviewer
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
 InterviewKindName = Literal["walkthrough", "decision", "tradeoff", "numbers", "role", "behavioral"]
@@ -124,6 +158,11 @@ class _InterviewOut(_Out):
 
 class _InterviewSetOut(_Out):
     questions: list[_InterviewOut]
+
+
+class _FollowUpOut(_Out):
+    done: bool
+    follow_up: str
 
 
 class _FeedbackOut(_Out):
@@ -192,23 +231,45 @@ class Interviewer(Generator):
             drafted.append(Drafted(document=index, question=question, problems=tuple(problems)))
         return drafted
 
-    def feedback(self, question: InterviewQuestion, answer: str, document: Document) -> Feedback:
-        points = "\n".join(f"{n}. {p}" for n, p in enumerate(question.key_points, 1))
-        content: list[BetaTextBlockParam] = [
-            {
-                "type": "text",
-                "text": render_document(document),
-                "cache_control": {"type": "ephemeral"},
-            },
-            {
-                "type": "text",
-                "text": (
-                    f'<question kind="{question.kind}">{html.escape(question.question)}'
-                    f"</question>\n<key_points>\n{html.escape(points)}\n</key_points>\n"
-                    f"<answer>\n{html.escape(answer)}\n</answer>"
-                ),
-            },
-        ]
+    def follow_up(
+        self,
+        question: InterviewQuestion,
+        answer: str,
+        document: Document,
+        follow_ups: Sequence[FollowUp] = (),
+    ) -> str | None:
+        """The interviewer's next question on this topic, or None when there is nothing
+        left worth asking. `follow_ups` are the ones already asked and answered."""
+        output_config: BetaOutputConfigParam = {"effort": "low", "format": _format(_FollowUpOut)}
+        response = self._call(
+            "ask a follow-up",
+            lambda client: client.beta.messages.create(
+                model=self.model,
+                max_tokens=2000,
+                output_config=output_config,
+                system=_FOLLOW_UP_SYSTEM,
+                messages=[
+                    {"role": "user", "content": _exchange(question, answer, document, follow_ups)}
+                ],
+                **llm.FALLBACK,
+            ),
+        )
+        out = _parse(response, _FollowUpOut, "follow-up")
+        asked = out.follow_up.strip()
+        if out.done or not asked:
+            return None
+        earlier = {normalize(question.question), *(normalize(f.question) for f in follow_ups)}
+        return None if normalize(asked) in earlier else asked
+
+    def feedback(
+        self,
+        question: InterviewQuestion,
+        answer: str,
+        document: Document,
+        follow_ups: Sequence[FollowUp] = (),
+    ) -> Feedback:
+        """Feedback on the answer and on the replies to any follow-ups."""
+        content = _exchange(question, answer, document, follow_ups)
         output_config: BetaOutputConfigParam = {"effort": "medium", "format": _format(_FeedbackOut)}
         response = self._call(
             "give feedback",
@@ -227,8 +288,9 @@ class Interviewer(Generator):
         covered = (out.covered + [False] * points_count)[:points_count]
         stronger: str | None = out.stronger_answer.strip() or None
         notes: list[str] = []
+        said = [answer, *(f.answer or "" for f in follow_ups)]
         material = [page.text for page in document.pages]
-        if stronger and (made_up := untraced_numbers(stronger, answer, *material)):
+        if stronger and (made_up := untraced_numbers(stronger, *said, *material)):
             notes.append(
                 "I left out a stronger version of your answer: it used "
                 f"{_listed(made_up)}, which I couldn't find in your answer or your material."
@@ -242,6 +304,30 @@ class Interviewer(Generator):
             stronger_answer=stronger,
             notes=tuple(notes),
         )
+
+
+def _exchange(
+    question: InterviewQuestion, answer: str, document: Document, follow_ups: Sequence[FollowUp]
+) -> list[BetaTextBlockParam]:
+    """What both calls read: the cited document, then the question, its key points and
+    everything said so far."""
+    points = "\n".join(f"{n}. {p}" for n, p in enumerate(question.key_points, 1))
+    said = (
+        f'<question kind="{question.kind}">{html.escape(question.question)}'
+        f"</question>\n<key_points>\n{html.escape(points)}\n</key_points>\n"
+        f"<answer>\n{html.escape(answer)}\n</answer>"
+    )
+    for n, asked in enumerate(follow_ups, 1):
+        said += (
+            f'\n<follow_up number="{n}">\n<interviewer>{html.escape(asked.question)}'
+            f"</interviewer>\n<answer>\n{html.escape(asked.answer or '')}\n</answer>\n</follow_up>"
+        )
+    return [
+        # The same document for every call on this question: cached, the later ones read it
+        # cheaply.
+        {"type": "text", "text": render_document(document), "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": said},
+    ]
 
 
 def untraced_numbers(text: str, *sources: str) -> list[str]:

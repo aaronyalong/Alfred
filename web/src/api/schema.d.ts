@@ -392,6 +392,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/responses/{response_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply To Follow Up
+         * @description Answers the interviewer's follow-up and queues what comes next: another follow-up,
+         *     or the feedback. Poll the response.
+         */
+        post: operations["reply_to_follow_up_api_responses__response_id__replies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/responses/{response_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Follow Ups
+         * @description Leaves the follow-up unanswered and queues the feedback on what was said so far.
+         */
+        post: operations["skip_follow_ups_api_responses__response_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/responses/{response_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Response
+         * @description Asks again for the follow-up or the feedback that failed. Nothing typed is lost.
+         */
+        post: operations["retry_response_api_responses__response_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/questions/{question_id}/flag": {
         parameters: {
             query?: never;
@@ -639,11 +700,18 @@ export interface components {
          * FeedbackStatus
          * @enum {string}
          */
-        FeedbackStatus: "queued" | "reading" | "ready" | "failed";
+        FeedbackStatus: "queued" | "reading" | "asked" | "ready" | "failed";
         /** FlagIn */
         FlagIn: {
             /** Flagged */
             flagged: boolean;
+        };
+        /** FollowUpOut */
+        FollowUpOut: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -886,10 +954,20 @@ export interface components {
          * @enum {string}
          */
         Rating: "strong" | "solid" | "needs_work";
+        /** ReplyIn */
+        ReplyIn: {
+            /** Text */
+            text: string;
+        };
         /** ResponseIn */
         ResponseIn: {
             /** Text */
             text: string;
+            /**
+             * Follow Ups
+             * @default 0
+             */
+            follow_ups: number;
         };
         /** ResponseOut */
         ResponseOut: {
@@ -905,6 +983,10 @@ export interface components {
             question_id: string;
             /** Text */
             text: string;
+            /** Follow Ups */
+            follow_ups: components["schemas"]["FollowUpOut"][];
+            /** Depth */
+            depth: number;
             status: components["schemas"]["FeedbackStatus"];
             /** Error */
             error: string | null;
@@ -2037,6 +2119,103 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_to_follow_up_api_responses__response_id__replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_follow_ups_api_responses__response_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_response_api_responses__response_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

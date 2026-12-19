@@ -45,7 +45,7 @@ from alfred.ingest.vision import VisionReader
 from alfred.llm import Usage, default_cache
 from alfred.mock import Problem, Role, Turn
 from alfred.mock.interviewer import MockInterviewer
-from alfred.questions import AnyQuestion, InterviewQuestion, TopicMap
+from alfred.questions import AnyQuestion, FollowUp, InterviewQuestion, TopicMap
 from alfred.questions.generate import TRUE_FALSE_SHARE, GenerationError, Generator
 from alfred.questions.interview import Interviewer
 
@@ -322,6 +322,8 @@ class Worker:
     # --- Feedback on an interview answer ----------------------------------------------------
 
     def _give_feedback(self, response_id: uuid.UUID) -> None:
+        """The interviewer's next move on an answer: a follow-up question while it may ask
+        one and has one worth asking, then the feedback."""
         with self.sessions.begin() as session:
             record = session.get(ResponseRecord, response_id)
             if record is None:
@@ -329,20 +331,33 @@ class Worker:
             record.status = FeedbackStatus.READING
             question = _ANY_QUESTION.validate_python(record.question.data)
             document = Document.model_validate(record.question.document.content)
-            answer = record.text
+            answer, depth = record.text, record.depth
+            follow_ups = [FollowUp.model_validate(asked) for asked in record.follow_ups]
         if not isinstance(question, InterviewQuestion):
             raise JobFailed("Only interview questions get feedback.")
 
         grader = self.make_grader()
+        ask, feedback = None, None
         try:
-            feedback = grader.feedback(question, answer, document)
+            if len(follow_ups) < depth:
+                ask = grader.follow_up(question, answer, document, follow_ups)
+            if ask is None:
+                feedback = grader.feedback(question, answer, document, follow_ups)
         except GenerationError as e:
             raise JobFailed(str(e)) from e
 
         with self.sessions.begin() as session:
-            if record := session.get(ResponseRecord, response_id):
+            record = session.get(ResponseRecord, response_id)
+            if record is None:
+                return
+            # One total for the whole exchange: the first call starts it.
+            spent = record.cost_usd if follow_ups else 0.0
+            record.cost_usd = _add_cost(spent, grader.usage)
+            if feedback is None:
+                record.follow_ups = [*record.follow_ups, FollowUp(question=ask or "").model_dump()]
+                record.status = FeedbackStatus.ASKED
+            else:
                 record.feedback = feedback.model_dump(mode="json")
-                record.cost_usd = _cost(grader.usage)
                 record.status = FeedbackStatus.READY
 
     def _fail_feedback(self, response_id: uuid.UUID, error: str) -> None:

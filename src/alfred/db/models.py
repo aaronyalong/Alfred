@@ -72,6 +72,7 @@ class SetOrigin(StrEnum):
 class FeedbackStatus(StrEnum):
     QUEUED = "queued"
     READING = "reading"
+    ASKED = "asked"  # the interviewer asked a follow-up and waits for the reply
     READY = "ready"
     FAILED = "failed"
 
@@ -305,7 +306,8 @@ class QuestionRecord(Base):
 
 
 class ResponseRecord(Base):
-    """A typed answer to an interview question, and the feedback the worker gives on it.
+    """A typed answer to an interview question, the follow-ups the interviewer asked about
+    it, and the feedback the worker gives at the end.
 
     Interview questions are answered one at a time, each read by a model call, so unlike
     quiz answers they are not graded together in an Attempt.
@@ -318,6 +320,12 @@ class ResponseRecord(Base):
         ForeignKey("questions.id", ondelete="CASCADE"), index=True
     )
     text: Mapped[str] = mapped_column(Text)
+    # How many follow-up questions the interviewer may ask before the feedback.
+    depth: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Each a questions.FollowUp, in order. Only the last can be waiting for its answer.
+    follow_ups: Mapped[list[dict[str, Any]]] = mapped_column(
+        _Json, default=list, server_default="[]"
+    )
     status: Mapped[FeedbackStatus] = mapped_column(
         _status(FeedbackStatus), default=FeedbackStatus.QUEUED
     )

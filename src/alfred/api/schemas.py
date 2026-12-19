@@ -32,6 +32,7 @@ from alfred.imports import github_user, website_url
 from alfred.ingest import SourceFormat, Unit
 from alfred.mock import Role, Scorecard, Stage
 from alfred.questions import Bloom, InterviewKind, Rating
+from alfred.questions.interview import MAX_FOLLOW_UPS
 from alfred.today import TopicStrength
 
 MAX_QUESTIONS = 50
@@ -345,6 +346,17 @@ class AttemptOut(BaseModel):
 class ResponseIn(_In):
     # About ten minutes of speaking is plenty for one answer.
     text: str = Field(min_length=1, max_length=8000)
+    # How many follow-up questions the interviewer may ask before giving feedback.
+    follow_ups: int = Field(default=0, ge=0, le=MAX_FOLLOW_UPS)
+
+
+class ReplyIn(_In):
+    text: str = Field(min_length=1, max_length=8000)
+
+
+class FollowUpOut(BaseModel):
+    question: str
+    answer: str | None  # None: waiting for the candidate
 
 
 class FeedbackOut(BaseModel):
@@ -360,6 +372,8 @@ class ResponseOut(BaseModel):
     id: uuid.UUID
     question_id: uuid.UUID
     text: str
+    follow_ups: list[FollowUpOut]  # asked so far; with status asked, the last has no answer
+    depth: int  # how many may be asked in all
     status: FeedbackStatus
     error: str | None
     feedback: FeedbackOut | None  # once status is ready

@@ -1,10 +1,12 @@
 import json
+import uuid
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from alfred.db.models import FeedbackStatus, ResponseRecord
 from alfred.db.session import Sessions
 from alfred.ingest import Engine
 from alfred.questions.generate import Generator
@@ -133,6 +135,7 @@ def test_an_answer_gets_feedback_from_the_worker(
 
     response = client.get(f"/api/responses/{sent.json()['id']}").json()
     assert (response["status"], response["text"]) == ("ready", "I used a VPC.")
+    assert (response["follow_ups"], response["depth"]) == ([], 0)
     assert response["feedback"] == {
         "rating": "solid",
         "covered": [True, False],
@@ -209,3 +212,155 @@ def test_only_interview_questions_take_typed_answers(
     assert answered.status_code == 409
     empty = client.post(f"/api/questions/{item['id']}/responses", json={"text": ""})
     assert empty.status_code == 422
+
+
+# --- Follow-ups ---------------------------------------------------------------------------------
+
+
+def ask(text: str) -> str:
+    return json.dumps({"done": False, "follow_up": text})
+
+
+NOTHING_TO_ASK = json.dumps({"done": True, "follow_up": ""})
+
+
+def following_up(
+    client: TestClient, sessions: Sessions, upload_dir: Path, lecture: Path, *replies: str
+) -> tuple[Worker, FakeClaude, str]:
+    """A round under way, where the model then gives `replies` in order: (the worker, the
+    fake model, the question's responses address)."""
+    fake = FakeClaude(json.dumps(TOPICS), json.dumps(QUESTIONS), *replies)
+    worker = Worker(
+        sessions,
+        upload_dir,
+        engine=Engine.BASELINE,
+        make_generator=lambda: Generator(fake.client),
+        make_interviewer=lambda: Interviewer(fake.client),
+        make_grader=lambda: Interviewer(fake.client, model="claude-haiku-5-5"),
+    )
+    space_id, document_id = about_you(client, worker, lecture)
+    set_id = start_round(client, space_id, document_id).json()["id"]
+    assert worker.run_next()
+    (item,) = client.get(f"/api/sets/{set_id}").json()["items"]
+    return worker, fake, f"/api/questions/{item['id']}/responses"
+
+
+def test_the_interviewer_asks_follow_ups_then_gives_feedback_on_the_whole_exchange(
+    client: TestClient, sessions: Sessions, upload_dir: Path, lecture: Path
+) -> None:
+    worker, fake, question = following_up(
+        client,
+        sessions,
+        upload_dir,
+        lecture,
+        ask("Why a VPC?"),
+        ask("What did it cost?"),
+        json.dumps(FEEDBACK),
+    )
+
+    sent = client.post(question, json={"text": "I used a VPC.", "follow_ups": 2}).json()
+    response = f"/api/responses/{sent['id']}"
+    assert (sent["status"], sent["depth"], sent["follow_ups"]) == ("queued", 2, [])
+    assert worker.run_next()
+
+    asked = client.get(response).json()
+    assert (asked["status"], asked["feedback"]) == ("asked", None)
+    assert asked["follow_ups"] == [{"question": "Why a VPC?", "answer": None}]
+
+    replied = client.post(f"{response}/replies", json={"text": "To isolate it."})
+    assert (replied.status_code, replied.json()["status"]) == (202, "queued")
+    assert client.post(f"{response}/replies", json={"text": "Twice"}).status_code == 409
+    assert worker.run_next()
+    second = client.get(response).json()
+    assert [f["question"] for f in second["follow_ups"]] == ["Why a VPC?", "What did it cost?"]
+
+    client.post(f"{response}/replies", json={"text": "Nothing extra."})
+    assert worker.run_next()
+    done = client.get(response).json()
+    assert (done["status"], done["feedback"]["rating"]) == ("ready", "solid")
+    assert done["follow_ups"] == [
+        {"question": "Why a VPC?", "answer": "To isolate it."},
+        {"question": "What did it cost?", "answer": "Nothing extra."},
+    ]
+    # Two follow-ups were allowed, so the third call went straight to the feedback, and it
+    # read everything that was said.
+    assert len(fake.requests) == 5
+    said = fake.requests[-1]["messages"][0]["content"][1]["text"]
+    assert "To isolate it." in said and "Nothing extra." in said
+    assert {r["model"] for r in fake.requests[2:]} == {"claude-haiku-5-5"}
+
+    with sessions() as session:
+        record = session.get(ResponseRecord, uuid.UUID(sent["id"]))
+        assert record and record.cost_usd  # one total over the three calls
+
+
+def test_with_nothing_worth_asking_the_feedback_comes_at_once(
+    client: TestClient, sessions: Sessions, upload_dir: Path, lecture: Path
+) -> None:
+    worker, fake, question = following_up(
+        client, sessions, upload_dir, lecture, NOTHING_TO_ASK, json.dumps(FEEDBACK)
+    )
+    sent = client.post(question, json={"text": "I don't remember.", "follow_ups": 2}).json()
+    assert worker.run_next()
+    response = client.get(f"/api/responses/{sent['id']}").json()
+    assert (response["status"], response["follow_ups"]) == ("ready", [])
+    assert len(fake.requests) == 4  # one job: the follow-up call, then the feedback
+
+
+def test_a_follow_up_can_be_skipped_for_feedback_on_what_was_said(
+    client: TestClient, sessions: Sessions, upload_dir: Path, lecture: Path
+) -> None:
+    worker, fake, question = following_up(
+        client, sessions, upload_dir, lecture, ask("Why a VPC?"), json.dumps(FEEDBACK)
+    )
+    sent = client.post(question, json={"text": "I used a VPC.", "follow_ups": 2}).json()
+    response = f"/api/responses/{sent['id']}"
+    assert client.post(f"{response}/finish").status_code == 409  # nothing asked yet
+    assert worker.run_next()
+
+    skipped = client.post(f"{response}/finish")
+    assert (skipped.status_code, skipped.json()["follow_ups"]) == (202, [])
+    assert worker.run_next()
+    done = client.get(response).json()
+    assert (done["status"], done["follow_ups"], done["depth"]) == ("ready", [], 0)
+    assert "<follow_up" not in fake.requests[-1]["messages"][0]["content"][1]["text"]
+
+
+def test_a_failed_follow_up_can_be_tried_again_without_losing_the_answers(
+    client: TestClient, sessions: Sessions, upload_dir: Path, lecture: Path
+) -> None:
+    worker, _, question = following_up(
+        client, sessions, upload_dir, lecture, ask("Why a VPC?"), "not json", json.dumps(FEEDBACK)
+    )
+    sent = client.post(question, json={"text": "I used a VPC.", "follow_ups": 1}).json()
+    response = f"/api/responses/{sent['id']}"
+    assert client.post(f"{response}/retry").status_code == 409  # nothing failed
+    assert worker.run_next()
+    client.post(f"{response}/replies", json={"text": "To isolate it."})
+    assert worker.run_next()  # the feedback comes back unreadable
+
+    failed = client.get(response).json()
+    assert failed["status"] == "failed" and failed["error"]
+    assert failed["follow_ups"] == [{"question": "Why a VPC?", "answer": "To isolate it."}]
+
+    assert client.post(f"{response}/retry").json()["status"] == "queued"
+    assert worker.run_next()
+    done = client.get(response).json()
+    assert (done["status"], done["error"], done["feedback"]["rating"]) == ("ready", None, "solid")
+
+
+def test_follow_ups_are_limited_and_an_open_one_is_not_an_answered_question(
+    client: TestClient, sessions: Sessions, upload_dir: Path, lecture: Path
+) -> None:
+    worker, _, question = following_up(client, sessions, upload_dir, lecture, ask("Why a VPC?"))
+    assert client.post(question, json={"text": "x", "follow_ups": 3}).status_code == 422
+
+    sent = client.post(question, json={"text": "I used a VPC.", "follow_ups": 2}).json()
+    assert worker.run_next()
+    with sessions() as session:
+        record = session.get(ResponseRecord, uuid.UUID(sent["id"]))
+        assert record and record.status is FeedbackStatus.ASKED
+    # No feedback yet, so the round counts nothing as answered.
+    (space,) = client.get("/api/spaces", params={"kind": "personal"}).json()
+    (listed,) = client.get(f"/api/spaces/{space['id']}").json()["sets"]
+    assert listed["answered"] == 0

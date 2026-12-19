@@ -4,6 +4,41 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-18: Follow-up questions in About you rounds
+
+A real interviewer doesn't take the first answer and move on. After an answer in an About you
+round, Alfred now asks up to two follow-up questions, each one level deeper, and gives
+feedback once the exchange is over.
+
+**How it works.**
+- One more model call per step, on the feedback model (Haiku). It reads the material, the
+  question, its key points and everything said so far, and returns either one follow-up
+  question or "nothing left to ask". Feedback then judges the whole exchange: a key point
+  counts if any answer states it, and the stronger version is a stronger *first* answer, so
+  it shows what to lead with next time.
+- The prompt keeps the follow-up to one question of 40 words or fewer, with no praise and no
+  hints: it may not give away a key point or state a fact that is in neither the material
+  nor the answers.
+- The count is capped in code, not in the prompt. An answer is stored with how many
+  follow-ups it may get (0 to 2), the worker stops asking at that number, and a follow-up
+  that repeats the question or an earlier follow-up is dropped and feedback runs instead.
+- A response has a new status, `asked`, while a follow-up waits for a reply. Three new
+  endpoints move it on: reply, skip to feedback (the open follow-up is dropped), and retry
+  after a failure, which keeps every answer already given.
+- Follow-ups are on by default and a checkbox on the question switches them off; the choice
+  is remembered in the browser. Off is the old behavior: one answer, feedback at once.
+
+**Checked:** with a fake model in the tests (full exchange, nothing worth asking, skip,
+failure and retry, the cap) and in a real browser against canned API replies at desktop and
+phone widths.
+
+**Not checked yet:** the prompts have not run on the real API, so the quality of the
+follow-up questions is unknown and the cost is an estimate. An answer is now up to three
+Haiku calls in place of one, with the material cached after the first, which should still
+be under 1¢; the label in the app is unchanged until that is measured.
+
+---
+
 ## 2026-12-17: Coding round two: lists, trees, a speed test, and problems that come back
 
 Twelve more problems, 22 in all across 17 patterns, and three things the first ten lacked.

@@ -31,6 +31,7 @@ from alfred.api.schemas import (
     DocumentPages,
     FeedbackOut,
     FlagIn,
+    FollowUpOut,
     ImportIn,
     ImportOut,
     InterviewOut,
@@ -44,6 +45,7 @@ from alfred.api.schemas import (
     PageOut,
     ProblemOut,
     QuestionOut,
+    ReplyIn,
     ResponseIn,
     ResponseOut,
     Score,
@@ -656,7 +658,7 @@ def answer_question(question_id: uuid.UUID, body: ResponseIn, db: Db) -> Respons
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Only interview questions take a typed answer."
         )
-    record = ResponseRecord(question_id=question.id, text=body.text)
+    record = ResponseRecord(question_id=question.id, text=body.text, depth=body.follow_ups)
     db.add(record)
     db.flush()
     jobs.enqueue(db, JobKind.GIVE_FEEDBACK, record.id)
@@ -669,6 +671,47 @@ def get_response(response_id: uuid.UUID, db: Db) -> ResponseOut:
     return _response_out(_get(db, ResponseRecord, response_id))
 
 
+@router.post("/responses/{response_id}/replies", status_code=status.HTTP_202_ACCEPTED)
+def reply_to_follow_up(response_id: uuid.UUID, body: ReplyIn, db: Db) -> ResponseOut:
+    """Answers the interviewer's follow-up and queues what comes next: another follow-up,
+    or the feedback. Poll the response."""
+    record = _asked(db, response_id)
+    record.follow_ups = [*record.follow_ups[:-1], {**record.follow_ups[-1], "answer": body.text}]
+    return _requeue(db, record)
+
+
+@router.post("/responses/{response_id}/finish", status_code=status.HTTP_202_ACCEPTED)
+def skip_follow_ups(response_id: uuid.UUID, db: Db) -> ResponseOut:
+    """Leaves the follow-up unanswered and queues the feedback on what was said so far."""
+    record = _asked(db, response_id)
+    record.follow_ups = record.follow_ups[:-1]
+    record.depth = len(record.follow_ups)
+    return _requeue(db, record)
+
+
+@router.post("/responses/{response_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+def retry_response(response_id: uuid.UUID, db: Db) -> ResponseOut:
+    """Asks again for the follow-up or the feedback that failed. Nothing typed is lost."""
+    record = _get(db, ResponseRecord, response_id)
+    if record.status is not FeedbackStatus.FAILED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Nothing failed here.")
+    return _requeue(db, record)
+
+
+def _asked(db: Session, response_id: uuid.UUID) -> ResponseRecord:
+    record = _get(db, ResponseRecord, response_id)
+    if record.status is not FeedbackStatus.ASKED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "There is no follow-up to answer.")
+    return record
+
+
+def _requeue(db: Session, record: ResponseRecord) -> ResponseOut:
+    record.status, record.error = FeedbackStatus.QUEUED, None
+    jobs.enqueue(db, JobKind.GIVE_FEEDBACK, record.id)
+    db.commit()
+    return _response_out(record)
+
+
 def _response_out(record: ResponseRecord) -> ResponseOut:
     feedback = None
     if record.feedback is not None:
@@ -678,6 +721,8 @@ def _response_out(record: ResponseRecord) -> ResponseOut:
         id=record.id,
         question_id=record.question_id,
         text=record.text,
+        follow_ups=[FollowUpOut.model_validate(asked) for asked in record.follow_ups],
+        depth=record.depth,
         status=record.status,
         error=record.error,
         feedback=feedback,

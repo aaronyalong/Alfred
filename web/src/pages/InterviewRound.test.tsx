@@ -56,6 +56,8 @@ const graded: ResponseOut = {
   id: "r1",
   question_id: "q1",
   text: "I built the back end.",
+  follow_ups: [],
+  depth: 0,
   status: "ready",
   error: null,
   created_at: "2026-12-15T10:05:00Z",
@@ -68,6 +70,10 @@ const graded: ResponseOut = {
     notes: [],
   },
 };
+
+// Most tests here are about one answer and its feedback: follow-ups are switched off, as the
+// candidate can do, and the tests about them switch them back on.
+beforeEach(() => localStorage.setItem("alfred.followUps", "off"));
 
 function renderRound() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -106,7 +112,7 @@ test("an answer is read by Alfred, who says what it covered and how to improve i
   await user.click(screen.getByRole("button", { name: "Get feedback" }));
 
   expect(await screen.findByRole("status")).toHaveTextContent("Solid, with gaps");
-  expect(sent).toEqual({ text: "I built the back end." });
+  expect(sent).toEqual({ text: "I built the back end.", follow_ups: 0 });
   expect(screen.getByText("You covered 1 of 2 key points.")).toBeInTheDocument();
   const points = screen.getAllByRole("listitem").slice(0, 2);
   expect(within(points[0]!).getByRole("img", { name: "Covered" })).toBeInTheDocument();
@@ -151,6 +157,121 @@ test("when feedback fails, Alfred says why", async () => {
   await user.click(screen.getByRole("button", { name: "Get feedback" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Processing kept failing");
+});
+
+// After a reply the page polls again, two seconds later.
+const NEXT_POLL = { timeout: 4000 };
+
+const waiting: ResponseOut = { ...graded, depth: 2, status: "queued", feedback: null };
+const asked: ResponseOut = {
+  ...waiting,
+  status: "asked",
+  follow_ups: [{ question: "Which part was hardest to get right?", answer: null }],
+};
+
+test("Alfred asks a follow-up, and the feedback comes after the reply", async () => {
+  const user = userEvent.setup();
+  localStorage.removeItem("alfred.followUps"); // on, unless switched off
+  const sent: unknown[] = [];
+  let current = asked;
+  serve({
+    "GET /api/sets/s1": () => round,
+    "POST /api/questions/q1/responses": async (request) => {
+      sent.push(await request.json());
+      return waiting;
+    },
+    "GET /api/responses/r1": () => current,
+    "POST /api/responses/r1/replies": async (request) => {
+      const body = (await request.json()) as { text: string };
+      sent.push(body);
+      // The reply is in, and by the next poll the feedback is written.
+      const follow_ups = [{ question: asked.follow_ups[0]!.question, answer: body.text }];
+      current = { ...graded, depth: 2, follow_ups };
+      return { ...waiting, follow_ups };
+    },
+  });
+  renderRound();
+
+  await user.type(await screen.findByLabelText("Your answer"), "I built the back end.");
+  await user.click(screen.getByRole("button", { name: "Answer" }));
+
+  expect(await screen.findByText("Which part was hardest to get right?")).toBeInTheDocument();
+  expect(screen.getByText("Follow-up 1")).toBeInTheDocument();
+  expect(screen.getByText("I built the back end.")).toBeInTheDocument();
+  // No feedback and no key points until the exchange is over.
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(screen.queryByText("Led the back end")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Next question" })).not.toBeInTheDocument();
+
+  expect(screen.getByRole("button", { name: "Reply" })).toBeDisabled();
+  await user.type(screen.getByLabelText("Your reply"), "The alert loop.");
+  await user.click(screen.getByRole("button", { name: "Reply" }));
+
+  expect(await screen.findByRole("status", {}, NEXT_POLL)).toHaveTextContent("Solid, with gaps");
+  expect(sent).toEqual([
+    { text: "I built the back end.", follow_ups: 2 },
+    { text: "The alert loop." },
+  ]);
+  expect(screen.getByText("Your reply")).toBeInTheDocument();
+  expect(screen.getByText("The alert loop.")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Your reply")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Next question" })).toBeInTheDocument();
+}, 15_000);
+
+test("a follow-up can be skipped for the feedback, and a failure tried again", async () => {
+  const user = userEvent.setup();
+  localStorage.removeItem("alfred.followUps");
+  const calls: string[] = [];
+  let current = asked;
+  serve({
+    "GET /api/sets/s1": () => round,
+    "POST /api/questions/q1/responses": () => waiting,
+    "GET /api/responses/r1": () => current,
+    "POST /api/responses/r1/finish": () => {
+      calls.push("finish");
+      current = { ...waiting, depth: 0, status: "failed", error: "Claude is busy. Try again." };
+      return { ...waiting, depth: 0 };
+    },
+    "POST /api/responses/r1/retry": () => {
+      calls.push("retry");
+      current = graded;
+      return { ...waiting, depth: 0 };
+    },
+  });
+  renderRound();
+
+  await user.type(await screen.findByLabelText("Your answer"), "I built the back end.");
+  await user.click(screen.getByRole("button", { name: "Answer" }));
+  await user.click(await screen.findByRole("button", { name: "Skip to feedback" }));
+
+  expect(await screen.findByRole("alert", {}, NEXT_POLL)).toHaveTextContent(
+    "Claude is busy. Try again.",
+  );
+  // The follow-up that was skipped is gone from the exchange.
+  expect(screen.queryByText("Which part was hardest to get right?")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByRole("status", {}, NEXT_POLL)).toHaveTextContent("Solid, with gaps");
+  expect(calls).toEqual(["finish", "retry"]);
+}, 15_000);
+
+test("follow-ups can be switched off, and the choice is remembered", async () => {
+  const user = userEvent.setup();
+  localStorage.removeItem("alfred.followUps");
+  serve({ "GET /api/sets/s1": () => round });
+  renderRound();
+
+  const box = await screen.findByRole("checkbox", { name: /Ask me follow-up questions first/ });
+  expect(box).toBeChecked();
+  expect(screen.getByRole("button", { name: "Answer" })).toBeInTheDocument();
+  await user.click(box);
+  expect(screen.getByRole("button", { name: "Get feedback" })).toBeInTheDocument();
+  expect(localStorage.getItem("alfred.followUps")).toBe("off");
+
+  // The next question starts with the same choice.
+  await user.click(screen.getByRole("button", { name: "Skip this question" }));
+  await user.click(screen.getByRole("button", { name: "Next question" }));
+  expect(screen.getByRole("checkbox", { name: /Ask me follow-up/ })).not.toBeChecked();
 });
 
 test("a finished round can be retaken, and each question says how it went last time", async () => {

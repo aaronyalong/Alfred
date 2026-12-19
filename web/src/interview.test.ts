@@ -1,4 +1,11 @@
-import { lengthNote, roundRemark, segmentClass } from "./interview";
+import {
+  followUpsOn,
+  lengthNote,
+  rememberFollowUps,
+  replyNote,
+  roundRemark,
+  segmentClass,
+} from "./interview";
 
 test("an answer's length is measured against a minute spoken", () => {
   expect(lengthNote("")).toBe("0 words · say more: about a minute spoken");
@@ -23,4 +30,17 @@ test("the round ends with a summary of the ratings", () => {
     "All 2 answers strong. Try a new round to go deeper.",
   );
   expect(roundRemark(["skipped"])).toMatch(/^You skipped every question/);
+});
+
+test("follow-ups are on until switched off, and a reply is only remarked on when long", () => {
+  localStorage.clear();
+  expect(followUpsOn()).toBe(true);
+  rememberFollowUps(false);
+  expect(followUpsOn()).toBe(false);
+  rememberFollowUps(true);
+  expect(followUpsOn()).toBe(true);
+
+  expect(replyNote("")).toBe("0 words");
+  expect(replyNote("The alert loop.")).toBe("3 words");
+  expect(replyNote("word ".repeat(181))).toBe("181 words · long for a follow-up");
 });

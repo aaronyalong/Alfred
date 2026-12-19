@@ -1,16 +1,20 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import type { FeedbackOut, InterviewQuestion, Rating, SetDetail } from "../api/client";
-import { useAnswerQuestion, useRefreshSet, useResponse } from "../api/hooks";
+import type { FeedbackOut, InterviewQuestion, Rating, ResponseOut, SetDetail } from "../api/client";
+import { useAnswerQuestion, useContinueResponse, useRefreshSet, useResponse } from "../api/hooks";
 import { AlfredSays } from "../components/Alfred";
 import { CheckIcon, CrossIcon, SpinnerIcon } from "../components/icons";
 import { ErrorNote, Pill } from "../components/Status";
 import {
+  FOLLOW_UPS,
   KIND_LABELS,
   LAST_TIME,
   RATING_LABELS,
+  followUpsOn,
   lengthNote,
+  rememberFollowUps,
+  replyNote,
   roundRemark,
   segmentClass,
 } from "../interview";
@@ -19,7 +23,8 @@ import { describeSource } from "../quiz";
 
 type Outcome = Rating | "skipped";
 
-/** An interview round: one open question at a time, each answer read by Alfred. */
+/** An interview round: one open question at a time. Alfred reads each answer, may ask a
+ * follow-up or two that dig deeper, then gives feedback on the whole exchange. */
 export function InterviewRound({ set }: { set: SetDetail }) {
   const questions = set.items.filter(
     (item): item is InterviewQuestion => item.type === "interview",
@@ -89,11 +94,11 @@ function QuestionCard({
   onRated: (rating: Rating) => void;
 }) {
   const [text, setText] = useState("");
+  const [followUps, setFollowUps] = useState(followUpsOn);
   const [responseId, setResponseId] = useState<string | null>(null);
   const answer = useAnswerQuestion();
   const response = useResponse(responseId);
-  const feedback = response.data?.feedback;
-  const rating = feedback?.rating;
+  const rating = response.data?.feedback?.rating;
 
   // Tells the round once the feedback arrives, so its progress shows the rating.
   useEffect(() => {
@@ -104,9 +109,14 @@ function QuestionCard({
     event.preventDefault();
     if (!text.trim()) return;
     answer.mutate(
-      { questionId: question.id, text },
+      { questionId: question.id, text, followUps: followUps ? FOLLOW_UPS : 0 },
       { onSuccess: (created) => setResponseId(created.id) },
     );
+  }
+
+  function toggleFollowUps(on: boolean) {
+    setFollowUps(on);
+    rememberFollowUps(on);
   }
 
   return (
@@ -140,32 +150,138 @@ function QuestionCard({
               className="button button-primary"
               disabled={!text.trim() || answer.isPending}
             >
-              {answer.isPending ? "Sending…" : "Get feedback"}
+              {answer.isPending ? "Sending…" : followUps ? "Answer" : "Get feedback"}
             </button>
           </div>
+          <label className="check small muted">
+            <input
+              type="checkbox"
+              checked={followUps}
+              onChange={(event) => toggleFollowUps(event.target.checked)}
+            />
+            Ask me follow-up questions first, up to {FOLLOW_UPS}, as an interviewer would
+          </label>
           <ErrorNote error={answer.error} />
         </form>
       ) : (
         <div className="stack-tight">
           <span className="eyebrow">Your answer</span>
           <blockquote className="your-answer">{text}</blockquote>
-          {response.data?.status === "failed" ? (
-            <p className="error" role="alert">
-              {response.data.error}
-            </p>
-          ) : feedback ? (
-            <Feedback question={question} feedback={feedback} />
-          ) : (
-            <AlfredSays>
-              <p className="alfred-line thinking">
-                <SpinnerIcon /> Reading your answer…
-              </p>
-            </AlfredSays>
+          {response.data && (
+            <Exchange id={responseId} question={question} response={response.data} />
           )}
+          {!response.data && <Reading />}
           <ErrorNote error={response.error} />
         </div>
       )}
     </div>
+  );
+}
+
+function Reading() {
+  return (
+    <AlfredSays>
+      <p className="alfred-line thinking">
+        <SpinnerIcon /> Reading your answer…
+      </p>
+    </AlfredSays>
+  );
+}
+
+/** Everything after the first answer: the follow-ups and replies so far, then whichever
+ * comes next: a reply to write, Alfred reading, an error to retry, or the feedback. */
+function Exchange({
+  id,
+  question,
+  response,
+}: {
+  id: string;
+  question: InterviewQuestion;
+  response: ResponseOut;
+}) {
+  const next = useContinueResponse(id);
+  const [reply, setReply] = useState("");
+
+  function send(event: FormEvent) {
+    event.preventDefault();
+    if (!reply.trim()) return;
+    next.mutate({ action: "reply", text: reply }, { onSuccess: () => setReply("") });
+  }
+
+  return (
+    <>
+      {response.follow_ups.map((asked, n) => (
+        <div key={n} className="stack-tight follow-up">
+          <AlfredSays>
+            <span className="eyebrow">Follow-up {n + 1}</span>
+            <p className="alfred-line">{asked.question}</p>
+          </AlfredSays>
+          {asked.answer !== null && (
+            <>
+              <span className="eyebrow">Your reply</span>
+              <blockquote className="your-answer">{asked.answer}</blockquote>
+            </>
+          )}
+        </div>
+      ))}
+
+      {response.status === "asked" ? (
+        <form className="stack-tight" onSubmit={send}>
+          <label htmlFor="reply" className="visually-hidden">
+            Your reply
+          </label>
+          <textarea
+            id="reply"
+            className="text-input answer-input reply-input"
+            placeholder="Reply as you would out loud."
+            value={reply}
+            autoFocus
+            onChange={(event) => setReply(event.target.value)}
+          />
+          <div className="row">
+            <span className="small muted mono">{replyNote(reply)}</span>
+            <div className="actions">
+              <button
+                type="button"
+                className="link-button quiet"
+                disabled={next.isPending}
+                onClick={() => next.mutate({ action: "finish" })}
+              >
+                Skip to feedback
+              </button>
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={!reply.trim() || next.isPending}
+              >
+                {next.isPending ? "Sending…" : "Reply"}
+              </button>
+            </div>
+          </div>
+        </form>
+      ) : response.status === "failed" ? (
+        <div className="stack-tight">
+          <p className="error" role="alert">
+            {response.error}
+          </p>
+          <div>
+            <button
+              type="button"
+              className="button button-small"
+              disabled={next.isPending}
+              onClick={() => next.mutate({ action: "retry" })}
+            >
+              Try again
+            </button>
+          </div>
+        </div>
+      ) : response.feedback ? (
+        <Feedback question={question} feedback={response.feedback} />
+      ) : (
+        <Reading />
+      )}
+      <ErrorNote error={next.error} />
+    </>
   );
 }
 

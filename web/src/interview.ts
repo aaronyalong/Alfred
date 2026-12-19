@@ -27,6 +27,20 @@ export const LAST_TIME: Record<Rating, string> = {
 /** Questions in one interview round. */
 export const ROUND_QUESTIONS = 5;
 
+/** Follow-up questions Alfred may ask after an answer, when they're switched on. */
+export const FOLLOW_UPS = 2;
+
+const FOLLOW_UPS_KEY = "alfred.followUps";
+
+/** Whether Alfred asks follow-ups: on until switched off, and remembered in this browser. */
+export function followUpsOn(): boolean {
+  return localStorage.getItem(FOLLOW_UPS_KEY) !== "off";
+}
+
+export function rememberFollowUps(on: boolean): void {
+  localStorage.setItem(FOLLOW_UPS_KEY, on ? "on" : "off");
+}
+
 /** About a minute spoken, which is what most interview answers should take. */
 export const SPOKEN_MINUTE = { low: 120, high: 180 };
 
@@ -42,6 +56,13 @@ export function lengthNote(text: string): string {
   if (words > SPOKEN_MINUTE.high * 1.5)
     return `${counted} · long: interviewers drift after two minutes`;
   return `${counted} · about a minute spoken`;
+}
+
+/** How long a reply to a follow-up is: those are shorter, so only a long one is remarked on. */
+export function replyNote(text: string): string {
+  const words = wordCount(text);
+  const counted = plural(words, "word");
+  return words > SPOKEN_MINUTE.high ? `${counted} · long for a follow-up` : counted;
 }
 
 /** The progress segment of a question: by its rating once answered. */

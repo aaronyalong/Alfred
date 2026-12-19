@@ -193,17 +193,42 @@ export function useSubmitAttempt(set: SetDetail) {
 /** Sends a typed answer to an interview question; the worker then writes feedback on it. */
 export function useAnswerQuestion() {
   return useMutation({
-    mutationFn: async ({ questionId, text }: { questionId: string; text: string }) =>
+    mutationFn: async (answer: { questionId: string; text: string; followUps: number }) =>
       unwrap(
         await api.POST("/api/questions/{question_id}/responses", {
-          params: { path: { question_id: questionId } },
-          body: { text },
+          params: { path: { question_id: answer.questionId } },
+          body: { text: answer.text, follow_ups: answer.followUps },
         }),
       ),
   });
 }
 
-/** An answer and its feedback, polled until the feedback is written. */
+/** What the candidate can do next with an answer: reply to the follow-up, skip it for the
+ * feedback, or ask again for whatever failed. Each puts the response back in the queue. */
+export type NextMove =
+  { action: "reply"; text: string } | { action: "finish" } | { action: "retry" };
+
+export function useContinueResponse(id: string) {
+  const client = useQueryClient();
+  const params = { path: { response_id: id } };
+  return useMutation({
+    mutationFn: async (move: NextMove) =>
+      unwrap(
+        move.action === "reply"
+          ? await api.POST("/api/responses/{response_id}/replies", {
+              params,
+              body: { text: move.text },
+            })
+          : move.action === "finish"
+            ? await api.POST("/api/responses/{response_id}/finish", { params })
+            : await api.POST("/api/responses/{response_id}/retry", { params }),
+      ),
+    // Polling stopped while Alfred waited for the candidate; the new status restarts it.
+    onSuccess: (response) => client.setQueryData(keys.response(id), response),
+  });
+}
+
+/** An answer, its follow-ups and its feedback, polled while Alfred is reading. */
 export function useResponse(id: string | null) {
   return useQuery({
     queryKey: keys.response(id ?? ""),

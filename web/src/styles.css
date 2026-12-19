@@ -1135,6 +1135,15 @@ details ul {
   line-height: 1.6;
 }
 
+/* A reply to a follow-up is shorter than a first answer. */
+.reply-input {
+  min-height: 110px;
+}
+
+.follow-up .eyebrow {
+  display: block;
+}
+
 .your-answer,
 .stronger-answer {
   margin: 0;
