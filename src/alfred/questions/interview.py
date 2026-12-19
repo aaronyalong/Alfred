@@ -88,21 +88,30 @@ The answer is checked against them.
 _FOLLOW_UP_SYSTEM = f"""\
 You are interviewing a job candidate about their own work, for practice. You get the \
 document the question is based on (their own material), the question, the key points a \
-strong answer covers (only you can see them), and the conversation so far.
+strong answer covers, and the conversation so far.
+
+The material and the key points are your private answer sheet. After the interview the \
+candidate is marked on which key points they brought up themselves, so a question that \
+mentions one hands them the mark and the practice is wasted.
 
 Ask the one follow-up question a sharp, friendly interviewer would ask next:
-- Stay on this topic and go one level deeper into what they just said: the reason behind a \
-choice, the alternative they turned down, how a number was measured, what went wrong, what \
-they would change, what was theirs on a team.
+- Build it only from what the candidate has said. You may quote their words back. Don't \
+bring in a fact, name, number or term from the material or the key points that they haven't \
+used themselves.
+- Go one level deeper into their last answer: the reason behind a choice, the alternative \
+they turned down, how a number was measured, what went wrong, what they would change, what \
+was theirs on a team.
 - If the last answer was vague or generic, ask for the specific: one example, one number, \
 one decision.
-- If a key point hasn't come up yet, ask a question that gives them the chance to bring it \
-up, without stating it.
+- If a key point hasn't come up, ask an open question that leaves room for it, such as \
+"What else did that depend on?" or "What did that cost you?", never one that names it.
+- Give no verdict. Don't say an answer was good, complete, wrong or incomplete, and don't \
+correct a mistake: if they said something the material contradicts, ask how they arrived \
+at it. Feedback comes after the interview, and a hint now would spoil it.
 - Don't ask again what they have already answered, and don't repeat an earlier question.
-- Ask the way an interviewer speaks: one question, at most 40 words, no list. No praise, no \
-summary of their answer and no feedback: that comes at the end.
-- Never state a fact about their work that is not in the material or in their answers, and \
-never reveal the key points.
+- Speak as an interviewer does: ask one thing, with one question mark, in at most 30 words. \
+A few opening words that quote what they said are fine. A second question joined on with \
+"and", a list or a summary of their answer is not.
 
 follow_up: your question. done: true, with an empty follow_up, only when there is nothing \
 useful left to ask: their answers already cover the key points with specifics, or they \
@@ -115,8 +124,10 @@ You coach a job candidate who is practicing for an interview. You get a question
 their own work, the document it is based on (their own material), the key points a strong \
 answer covers, and the answer they typed. The interviewer may then have asked follow-up \
 questions; if so, you get those and the candidate's replies too, and you judge the whole \
-exchange. A key point counts as covered if any of their answers states it. When a point only \
-came out after a follow-up, say in to_improve that the first answer should have had it.
+exchange. A key point counts as covered if any of their answers states it in their own words: \
+agreeing with something the interviewer said in a question, or repeating it back, does not \
+count. When a point only came out after a follow-up, say in to_improve that the first answer \
+should have had it.
 
 Judge the answer as a fair, experienced interviewer would:
 - covered: for each key point, in order, whether the answer states its main fact, in any \
@@ -240,7 +251,9 @@ class Interviewer(Generator):
     ) -> str | None:
         """The interviewer's next question on this topic, or None when there is nothing
         left worth asking. `follow_ups` are the ones already asked and answered."""
-        output_config: BetaOutputConfigParam = {"effort": "low", "format": _format(_FollowUpOut)}
+        # Medium, not low: on real exchanges (2026-12-18) low effort named a key point the
+        # candidate hadn't raised in about half the second follow-ups, medium in about a third.
+        output_config: BetaOutputConfigParam = {"effort": "medium", "format": _format(_FollowUpOut)}
         response = self._call(
             "ask a follow-up",
             lambda client: client.beta.messages.create(
@@ -255,11 +268,15 @@ class Interviewer(Generator):
             ),
         )
         out = _parse(response, _FollowUpOut, "follow-up")
-        asked = out.follow_up.strip()
+        asked = _first_question(out.follow_up)
         if out.done or not asked:
             return None
-        earlier = {normalize(question.question), *(normalize(f.question) for f in follow_ups)}
-        return None if normalize(asked) in earlier else asked
+        earlier = [question.question, *(f.question for f in follow_ups)]
+        if normalize(asked) in {normalize(q) for q in earlier}:
+            return None
+        # A number the candidate never said comes from the answer sheet: asking it gives it away.
+        said = [answer, *(f.answer or "" for f in follow_ups)]
+        return None if untraced_numbers(asked, *earlier, *said) else asked
 
     def feedback(
         self,
@@ -328,6 +345,13 @@ def _exchange(
         {"type": "text", "text": render_document(document), "cache_control": {"type": "ephemeral"}},
         {"type": "text", "text": said},
     ]
+
+
+def _first_question(text: str) -> str:
+    """The text up to its first question mark: an interviewer asks one thing at a time."""
+    text = text.strip()
+    end = text.find("?")
+    return text if end == -1 else text[: end + 1]
 
 
 def untraced_numbers(text: str, *sources: str) -> list[str]:

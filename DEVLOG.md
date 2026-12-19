@@ -4,6 +4,58 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-18: Follow-ups on the real API: prompt rewritten, medium effort, cost measured
+
+The follow-up prompt ran on Haiku for the first time, on five questions about my own projects
+(written by Opus in an earlier round, so nothing was spent on questions). I typed five kinds
+of answer: thin, complete, vague, one with a wrong number, and middling.
+
+**The first prompt failed in three ways.** All ten follow-ups it asked had at least one:
+- It gave key points away. Told to "give them the chance to bring it up", it named the
+  missing point, or stated it outright and asked why.
+- It passed judgement mid-interview: "Your answer covers the check well", "Your answer had
+  the wrong threshold".
+- It asked two or three questions at once, up to 47 words.
+
+**What changed.**
+- The prompt now calls the material and key points a private answer sheet and says why:
+  the candidate is marked on what they bring up themselves. A question is built only from
+  the candidate's own words, an open question ("What else did that depend on?") stands in
+  for a missing point, no verdicts, one question of 30 words or fewer.
+- Effort went from low to medium. Three variants ran on eight saved exchanges, three times
+  each: at low effort about half the second follow-ups still named a missing point (and
+  some claimed the candidate had said it); at medium about a third did, and only as a topic
+  ("such as how you protected ...?"), not as the answer. A third variant that sees neither
+  the material nor the key points cannot leak, but it wandered into hypotheticals and never
+  led back to a missed point, so it was dropped.
+- Two guards in code: only the text up to the first question mark is kept, and a follow-up
+  containing a number that is in neither the question nor the candidate's answers is
+  dropped, with feedback running instead.
+- Feedback no longer rewards a leading question: a key point counts only when the candidate
+  states it in their own words. In the final run a bare "Yes, I had to choose between those
+  two" earned nothing, and the feedback said the reply dodged the question.
+
+**Tried and left out:** a word-overlap guard (drop a follow-up that shares two or more new
+words with the key points). On the 30 follow-ups collected it missed one leak and would have
+dropped three good questions, and a dropped follow-up is a follow-up lost.
+
+**Final run, five questions:**
+- A complete first answer got no follow-up and feedback at once. "I don't remember" ended
+  the follow-ups after one. The other three got two each.
+- Ratings matched the answers: strong for the complete one, solid where the points only
+  came out after follow-ups, needs work for the thin, the vague and the wrong-number ones.
+  The wrong number was never corrected during the follow-ups and was named in the feedback.
+- Cost: $0.0007 to $0.0018 per question, follow-ups and feedback together, so about 0.1 to
+  0.2¢. "Under 1¢ an answer" in the app holds. A follow-up arrives in 1 to 3 seconds,
+  feedback in 3 to 10.
+- The whole session, three prompt versions and the variant runs included, cost about 4¢.
+
+**Known weakness:** about a third of second follow-ups still hint at the topic of a point
+the candidate missed. A real interviewer who has read the portfolio does the same, and the
+feedback rule above keeps it from inflating the score, so it stays for now.
+
+---
+
 ## 2026-12-18: Follow-up questions in About you rounds
 
 A real interviewer doesn't take the first answer and move on. After an answer in an About you

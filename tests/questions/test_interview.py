@@ -175,6 +175,20 @@ def test_no_follow_up_when_there_is_nothing_left_to_ask_or_it_repeats_a_question
     assert ask({"done": False, "follow_up": QUESTION.question.upper()}) is None
 
 
+def test_a_follow_up_is_one_question_and_gives_away_no_number() -> None:
+    def ask(follow_up: str) -> str | None:
+        coach, _ = interviewer({"done": False, "follow_up": follow_up})
+        return coach.follow_up(QUESTION, "Hybrid got 0.9, so I kept it.", PROJECT, [ASKED])
+
+    # Only the first question is asked.
+    two = "You said 0.9. Measured on what? And what would change your mind?"
+    assert ask(two) == "You said 0.9. Measured on what?"
+    # 0.9 is the candidate's own number, 0.8 came from their reply to the first follow-up.
+    assert ask("Why is 0.9 against 0.8 enough?") == "Why is 0.9 against 0.8 enough?"
+    # A number nobody has said comes from the answer sheet: no follow-up, feedback instead.
+    assert ask("And the 50 labelled questions, who wrote them?") is None
+
+
 def test_feedback_reads_the_follow_ups_and_traces_numbers_to_any_answer() -> None:
     stronger = "I kept vector search: hybrid scored 0.9 against 0.8, and it took 3 weeks."
     coach, fake = interviewer(feedback(stronger_answer=stronger))
