@@ -20,11 +20,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from alfred import jobs, uploads
+from alfred.coding import CodingProblem
+from alfred.coding.review import Reviewer
 from alfred.config import get_settings
 from alfred.db.models import (
+    Ask,
+    CodeSubmission,
+    CodingProblemRecord,
     DocumentRecord,
     DocumentStatus,
     FeedbackStatus,
+    HelpStatus,
     ImportKind,
     ImportRecord,
     ImportStatus,
@@ -46,6 +52,7 @@ from alfred.llm import Usage, default_cache
 from alfred.mock import Problem, Role, Turn
 from alfred.mock.interviewer import MockInterviewer
 from alfred.questions import AnyQuestion, FollowUp, InterviewQuestion, TopicMap
+from alfred.questions.ask import Answer, Exchange, Tutor
 from alfred.questions.generate import TRUE_FALSE_SHARE, GenerationError, Generator
 from alfred.questions.interview import Interviewer
 
@@ -96,6 +103,8 @@ class Worker:
     make_interviewer: Callable[[], Interviewer] = Interviewer
     make_grader: Callable[[], Interviewer] = _grader
     make_mock: Callable[[], MockInterviewer] = MockInterviewer
+    make_reviewer: Callable[[], Reviewer] = Reviewer
+    make_tutor: Callable[[], Tutor] = Tutor
 
     def run_forever(self, *, poll_seconds: float = 2.0) -> None:
         # On `docker stop`, exit like on Ctrl-C, so the job in progress is put back.
@@ -120,6 +129,8 @@ class Worker:
             JobKind.GIVE_FEEDBACK: (self._give_feedback, self._fail_feedback),
             JobKind.MOCK_REPLY: (self._mock_reply, self._fail_mock),
             JobKind.MOCK_SCORE: (self._mock_score, self._fail_mock),
+            JobKind.REVIEW_CODE: (self._review_code, self._fail_review),
+            JobKind.ANSWER_ASK: (self._answer_ask, self._fail_ask),
         }[kind]
         error = None
         try:
@@ -427,6 +438,79 @@ class Worker:
         with self.sessions.begin() as session:
             if record := session.get(MockInterview, interview_id):
                 record.status, record.error = MockStatus.WAITING, error
+
+    # --- A review of submitted code -----------------------------------------------------------
+
+    def _review_code(self, submission_id: uuid.UUID) -> None:
+        with self.sessions.begin() as session:
+            record = session.get(CodeSubmission, submission_id)
+            if record is None:
+                return
+            record.review_status = HelpStatus.WORKING
+            problem = CodingProblem.model_validate(
+                session.get_one(CodingProblemRecord, record.problem_id).data
+            )
+            code, outcome, passed, total = record.code, record.outcome, record.passed, record.total
+
+        reviewer = self.make_reviewer()
+        try:
+            review = reviewer.review(problem, code, outcome, passed, total)
+        except GenerationError as e:
+            raise JobFailed(str(e)) from e
+
+        with self.sessions.begin() as session:
+            if record := session.get(CodeSubmission, submission_id):
+                record.review = review.model_dump(mode="json")
+                record.review_cost_usd = reviewer.usage.cost_usd
+                record.review_status = HelpStatus.READY
+
+    def _fail_review(self, submission_id: uuid.UUID, error: str) -> None:
+        with self.sessions.begin() as session:
+            if record := session.get(CodeSubmission, submission_id):
+                record.review_status, record.review_error = HelpStatus.FAILED, error
+
+    # --- A question to Alfred -----------------------------------------------------------------
+
+    def _answer_ask(self, ask_id: uuid.UUID) -> None:
+        with self.sessions.begin() as session:
+            record = session.get(Ask, ask_id)
+            if record is None:
+                return
+            record.status = HelpStatus.WORKING
+            question = _ANY_QUESTION.validate_python(record.question.data)
+            document = Document.model_validate(record.question.document.content)
+            text = record.text
+            # What was asked and answered before on this same question, oldest first.
+            before = session.scalars(
+                select(Ask)
+                .where(
+                    Ask.question_id == record.question_id,
+                    Ask.status == HelpStatus.READY,
+                    Ask.created_at <= record.created_at,
+                    Ask.id != record.id,
+                )
+                .order_by(Ask.created_at)
+            )
+            earlier = [
+                Exchange(text=a.text, answer=Answer.model_validate(a.answer).text) for a in before
+            ]
+
+        tutor = self.make_tutor()
+        try:
+            answer = tutor.answer(question, document, text, earlier)
+        except GenerationError as e:
+            raise JobFailed(str(e)) from e
+
+        with self.sessions.begin() as session:
+            if record := session.get(Ask, ask_id):
+                record.answer = answer.model_dump(mode="json")
+                record.cost_usd = tutor.usage.cost_usd
+                record.status = HelpStatus.READY
+
+    def _fail_ask(self, ask_id: uuid.UUID, error: str) -> None:
+        with self.sessions.begin() as session:
+            if record := session.get(Ask, ask_id):
+                record.status, record.error = HelpStatus.FAILED, error
 
 
 def _asked(session: Session, document_id: uuid.UUID) -> list[str]:

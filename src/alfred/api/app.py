@@ -20,9 +20,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from alfred import jobs, mix, today, uploads
+from alfred import full, jobs, mix, today, uploads
 from alfred.api.schemas import (
     AnswerOut,
+    AskIn,
+    AskOut,
+    AskSourceOut,
     AttemptIn,
     AttemptOut,
     CodingDetail,
@@ -61,15 +64,19 @@ from alfred.api.schemas import (
     TrueFalseOut,
 )
 from alfred.coding import CodingProblem
+from alfred.coding.review import CodeReview
 from alfred.config import get_settings
 from alfred.db.models import (
     Answer,
+    Ask,
     Attempt,
     CodeSubmission,
     CodingProblemRecord,
     DocumentRecord,
     DocumentStatus,
     FeedbackStatus,
+    FullInterview,
+    HelpStatus,
     ImportRecord,
     JobKind,
     MockInterview,
@@ -88,7 +95,7 @@ from alfred.db.models import (
 from alfred.db.session import Sessions, make_sessions
 from alfred.ingest import Document, IngestError, Limits
 from alfred.ingest.detect import detect_format
-from alfred.mock import Problem, Role, Scorecard, Stage, opening
+from alfred.mock import Problem, Role, Scorecard
 from alfred.questions import (
     AnyQuestion,
     Feedback,
@@ -98,6 +105,7 @@ from alfred.questions import (
     Rating,
     TopicMap,
 )
+from alfred.questions.ask import Answer as AskAnswer
 
 MAX_UPLOAD_BYTES = Limits().max_bytes
 _CHUNK = 1024 * 1024
@@ -236,6 +244,7 @@ def get_space(space_id: uuid.UUID, db: Db) -> SpaceDetail:
         mock_interviews=[MockSummary(**_mock_summary(m)) for m in space.mock_interviews],
         coding=[CodingSummary(**_coding_summary(p)) for p in space.coding_problems],
         strengths=today.strengths(db, space) if space.kind is SpaceKind.DRILLS else [],
+        review=today.review_counts(db, space),
     )
 
 
@@ -276,18 +285,7 @@ def start_mock(space_id: uuid.UUID, body: MockIn, db: Db) -> MockDetail:
     problem = next((p for p in _problems(space) if p.id == body.problem_id), None)
     if problem is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such interview problem here.")
-    record = MockInterview(
-        space=space,
-        problem=problem.model_dump(),
-        stage=Stage.REQUIREMENTS,
-        status=MockStatus.WAITING,
-        cost_usd=0.0,
-        turns=[
-            MockTurn(
-                position=0, role=Role.INTERVIEWER, stage=Stage.REQUIREMENTS, text=opening(problem)
-            )
-        ],
-    )
+    record = full.new_mock(space, problem)
     db.add(record)
     db.commit()
     return _mock_detail(record)
@@ -432,6 +430,24 @@ def submit_code(problem_id: uuid.UUID, body: SubmissionIn, db: Db) -> Submission
     return _submission_out(submission)
 
 
+@router.get("/coding/submissions/{submission_id}")
+def get_submission(submission_id: uuid.UUID, db: Db) -> SubmissionOut:
+    return _submission_out(_get(db, CodeSubmission, submission_id))
+
+
+@router.post("/coding/submissions/{submission_id}/review", status_code=status.HTTP_202_ACCEPTED)
+def review_submission(submission_id: uuid.UUID, db: Db) -> SubmissionOut:
+    """Queues Alfred's review of the code: its complexity, what holds up and what to change.
+    One model call. Poll the submission. Asking again after a failure tries again; a review
+    already written or under way is returned as it is."""
+    record = _get(db, CodeSubmission, submission_id)
+    if record.review_status in (None, HelpStatus.FAILED):
+        record.review_status, record.review_error = HelpStatus.QUEUED, None
+        jobs.enqueue(db, JobKind.REVIEW_CODE, record.id)
+        db.commit()
+    return _submission_out(record)
+
+
 HISTORY = 10  # submissions shown on a problem's page
 
 
@@ -455,8 +471,57 @@ def _submission_out(record: CodeSubmission) -> SubmissionOut:
         outcome=record.outcome,
         passed=record.passed,
         total=record.total,
+        review_status=record.review_status,
+        review=CodeReview.model_validate(record.review) if record.review else None,
+        review_error=record.review_error,
         created_at=record.created_at,
     )
+
+
+# --- Full interviews ----------------------------------------------------------------------------
+
+RECENT_INTERVIEWS = 5
+
+
+@router.post("/full-interviews", status_code=status.HTTP_201_CREATED)
+def start_full_interview(db: Db) -> full.Report:
+    """Starts a timed interview in parts: coding, system design, then "About you", each
+    where there is something to ask. The first part's clock starts now."""
+    at = now()
+    try:
+        record = full.start(db, at)
+    except full.FullInterviewError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+    db.commit()
+    return full.report(db, record, at)
+
+
+@router.get("/full-interviews")
+def list_full_interviews(db: Db) -> list[full.Report]:
+    """The latest full interviews, newest first. One under way, if any, is the first."""
+    at = now()
+    records = db.scalars(
+        select(FullInterview).order_by(FullInterview.created_at.desc()).limit(RECENT_INTERVIEWS)
+    )
+    return [full.report(db, record, at) for record in records]
+
+
+@router.get("/full-interviews/{interview_id}")
+def get_full_interview(interview_id: uuid.UUID, db: Db) -> full.Report:
+    return full.report(db, _get(db, FullInterview, interview_id), now())
+
+
+@router.post("/full-interviews/{interview_id}/next")
+def next_part(interview_id: uuid.UUID, db: Db) -> full.Report:
+    """Ends the part under way and starts the next one; after the last, ends the interview."""
+    record = _get(db, FullInterview, interview_id)
+    at = now()
+    try:
+        full.advance(db, record, at)
+    except full.FullInterviewError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+    db.commit()
+    return full.report(db, record, at)
 
 
 # --- Documents -------------------------------------------------------------------------------
@@ -726,6 +791,60 @@ def _response_out(record: ResponseRecord) -> ResponseOut:
         status=record.status,
         error=record.error,
         feedback=feedback,
+        created_at=record.created_at,
+    )
+
+
+@router.post("/questions/{question_id}/asks", status_code=status.HTTP_202_ACCEPTED)
+def ask_alfred(question_id: uuid.UUID, body: AskIn, db: Db) -> AskOut:
+    """Queues Alfred's answer to something the student asks about a practice question,
+    from the document the question was written from. One model call. Poll the list."""
+    question = _get(db, QuestionRecord, question_id)
+    record = Ask(question_id=question.id, text=body.text)
+    db.add(record)
+    db.flush()
+    jobs.enqueue(db, JobKind.ANSWER_ASK, record.id)
+    db.commit()
+    return _ask_out(record)
+
+
+@router.get("/questions/{question_id}/asks")
+def list_asks(question_id: uuid.UUID, db: Db) -> list[AskOut]:
+    """What was asked about a question, oldest first. A copy in a mixed set and the question
+    it was copied from share one list."""
+    question = _get(db, QuestionRecord, question_id)
+    original = question.source_id or question.id
+    same = select(QuestionRecord.id).where(
+        (QuestionRecord.id == original) | (QuestionRecord.source_id == original)
+    )
+    records = db.scalars(
+        select(Ask).where(Ask.question_id.in_(same)).order_by(Ask.created_at, Ask.id)
+    )
+    return [_ask_out(record) for record in records]
+
+
+def _ask_out(record: Ask) -> AskOut:
+    answer = AskAnswer.model_validate(record.answer) if record.answer else None
+    source = None
+    if answer and answer.source:
+        document = record.question.document
+        source = AskSourceOut.model_validate(
+            {
+                "document_name": document.name,
+                "unit": document.unit,
+                "page": answer.source.page,
+                "quote": answer.source.quote,
+            }
+        )
+    return AskOut(
+        id=record.id,
+        question_id=record.question_id,
+        text=record.text,
+        status=record.status,
+        error=record.error,
+        answer=answer.text if answer else None,
+        source=source,
+        notes=list(answer.notes) if answer else [],
         created_at=record.created_at,
     )
 

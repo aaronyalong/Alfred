@@ -73,6 +73,7 @@ export function UploadZone({
         ref={input}
         id="file-input"
         type="file"
+        aria-label="Files to add"
         className="visually-hidden"
         accept={ACCEPTED}
         multiple

@@ -1,9 +1,25 @@
 # Alfred
 
-Alfred turns course materials (lecture slides, PDFs, Word documents, scanned handouts) into
-practice material: multiple-choice and true/false quizzes, short-answer questions, flashcards and
-full practice tests. Every question comes with an answer key, an explanation, a difficulty level
-and the exact page and quote it was generated from.
+Alfred is a study and interview-prep assistant that runs on your own machine.
+
+![Alfred's home page: today's plan in the center, with progress, activity and weak spots around it](docs/home.png)
+
+**From your own course material.** Upload lecture slides, PDFs, Word documents or scanned
+handouts, and Alfred writes practice sets: multiple-choice and true/false quizzes, each with an
+answer key, an explanation, a difficulty level and the exact page and quote it came from.
+
+**For interviews.**
+
+- Four built-in tracks (AI engineering, ML fundamentals, software engineering, system design)
+  with notes and a bank of about 300 checked questions. These are free to use.
+- Coding problems that run in the browser against hidden tests, with a speed test and an
+  optional review of your code.
+- Mock system design interviews with a scorecard per stage.
+- "About you" rounds: questions about your own projects, with follow-ups and feedback.
+- A full interview: coding, design and your own work back to back, on a clock, with one report.
+
+Questions you answer come back on a schedule: sooner when missed, later each time you get them
+right. The home page turns that into a short plan for the day.
 
 ## How it works
 
@@ -32,8 +48,10 @@ Python 3.13 · Pydantic · Claude API · FastAPI · PostgreSQL · React + TypeSc
 
 ## Running it
 
-Requires Docker and an Anthropic API key. Reading a file and writing questions call the
-Claude API, which costs money: roughly 5 to 50 cents per lecture.
+Requires Docker and an Anthropic API key. The built-in question banks and the coding problems
+cost nothing to use. Reading a file and writing new questions call the Claude API, which costs
+money: roughly 5 to 50 cents per lecture. Feedback, mock interviews and code reviews cost about
+a cent or less each, and the app shows the cost next to every button that spends credit.
 
 ```bash
 export ANTHROPIC_API_KEY=...     # or put it in a .env file here

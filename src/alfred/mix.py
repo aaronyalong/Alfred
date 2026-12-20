@@ -4,11 +4,17 @@ A mixed set copies its questions from the space's other sets, the built-in banks
 sets Claude wrote, so it costs nothing. Each copy keeps `source_id`, the question it was
 copied from, and answers to the copy and to the original make one history.
 
+Questions come back on a schedule (spaced repetition): a question answered right waits a
+day, then 3 days, then a week, and so on up to INTERVALS' last step, one step further for
+each day it is answered right again. A wrong answer sends it back to the start, due at once.
+The schedule is worked out from the answers on record, so there is nothing else to store.
+
 The pick, in order:
-1. questions whose latest answer was wrong;
+1. questions that are due: the ones last answered wrong, then the ones answered right
+   whose wait is over, the longest overdue first;
 2. questions never answered, taking turns between documents (in drills, a document is a
    topic) so a set spreads out, the weakest document first;
-3. questions answered right, the longest ago first.
+3. questions not due yet, the soonest due first.
 
 A skipped question doesn't count as answered.
 """
@@ -18,7 +24,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -32,33 +38,60 @@ from alfred.db.models import (
     SetOrigin,
     SetStatus,
     Space,
+    now,
 )
 
 _QUIZ_TYPES = {"multiple_choice": SetFormat.MULTIPLE_CHOICE, "true_false": SetFormat.TRUE_FALSE}
 _LONG_AGO = datetime.min.replace(tzinfo=UTC)
+# How long a question waits after it was answered right on 1, 2, 3, ... days in a row.
+INTERVALS = tuple(timedelta(days=days) for days in (1, 3, 7, 16, 35, 75))
 
 
 @dataclass(frozen=True)
 class Candidate:
     id: uuid.UUID
     document_id: uuid.UUID
-    last_correct: bool | None  # the latest answer; None if never answered
-    last_seen: datetime | None
+    last_correct: bool | None = None  # the latest answer; None if never answered
+    last_seen: datetime | None = None
+    # Days in a row with a right answer, up to the latest answer. Two right answers on one
+    # day count once: answering a question twice in a sitting isn't remembering it twice.
+    streak: int = 0
+
+    @property
+    def due_at(self) -> datetime | None:
+        """When it should come back; None if it was never answered."""
+        if self.last_seen is None or self.last_correct is None:
+            return None
+        if not self.last_correct:
+            return self.last_seen
+        return self.last_seen + INTERVALS[min(max(self.streak, 1), len(INTERVALS)) - 1]
+
+    def is_due(self, at: datetime) -> bool:
+        return self.due_at is not None and self.due_at <= at
 
 
-def pick(candidates: Sequence[Candidate], count: int, rng: random.Random) -> list[Candidate]:
+def pick(
+    candidates: Sequence[Candidate], count: int, rng: random.Random, at: datetime | None = None
+) -> list[Candidate]:
     """Up to `count` questions in the order above, then shuffled."""
+    at = at or now()
     missed = [c for c in candidates if c.last_correct is False]
     fresh = [c for c in candidates if c.last_correct is None]
-    known = sorted(
-        (c for c in candidates if c.last_correct), key=lambda c: c.last_seen or _LONG_AGO
-    )
+    # Due ones and the rest sort the same way: by when they are, or were, due.
+    known = sorted((c for c in candidates if c.last_correct), key=lambda c: c.due_at or _LONG_AGO)
+    due = [c for c in known if c.is_due(at)]
     rng.shuffle(missed)
-    chosen = missed[:count]
+    chosen = (missed + due)[:count]
     chosen += _take_turns(fresh, _weakness(candidates), rng)[: count - len(chosen)]
-    chosen += known[: count - len(chosen)]
+    chosen += known[len(due) :][: count - len(chosen)]
     rng.shuffle(chosen)
     return chosen
+
+
+def due(candidates: Sequence[Candidate], at: datetime | None = None) -> int:
+    """How many are due now: last answered wrong, or answered right long enough ago."""
+    at = at or now()
+    return sum(c.is_due(at) for c in candidates)
 
 
 def _weakness(candidates: Sequence[Candidate]) -> dict[uuid.UUID, float]:
@@ -110,10 +143,18 @@ def candidates(session: Session, space_id: uuid.UUID) -> list[Candidate]:
         .where(PracticeSet.space_id == space_id, Answer.given.is_not(None))
         .order_by(Attempt.created_at)
     )
-    # Oldest first, so a later answer replaces an earlier one.
-    latest = {question_id: (correct, at) for question_id, correct, at in answers}
+    # Oldest first, so a later answer replaces an earlier one and a streak builds in order.
+    latest: dict[uuid.UUID, tuple[bool, datetime, int, date | None]] = {}
+    for question_id, correct, at in answers:
+        _, _, streak, right_on = latest.get(question_id, (None, None, 0, None))
+        if not correct:
+            latest[question_id] = (False, at, 0, None)
+        elif right_on == at.date():
+            latest[question_id] = (True, at, streak, right_on)
+        else:
+            latest[question_id] = (True, at, streak + 1, at.date())
     return [
-        Candidate(question_id, document_id, *latest.get(question_id, (None, None)))
+        Candidate(question_id, document_id, *latest.get(question_id, (None, None, 0, None))[:3])
         for question_id, document_id, data in rows
         if data.get("type") in _QUIZ_TYPES
     ]

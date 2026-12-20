@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <style>
-    .lapel { fill: #15171c; }
-    @media (prefers-color-scheme: dark) { .lapel { fill: #ffffff; } }
-  </style>
-  <path class="lapel" d="M24 5 8 43h8l8-21z"/>
-  <path class="lapel" d="M24 5l16 38h-8l-8-21z"/>
-  <path d="M12.5 25.5l9.5 5-9.5 5zM35.5 25.5l-9.5 5 9.5 5z" fill="#04805a"/>
-  <circle cx="24" cy="30.5" r="3" fill="#04805a"/>
+  <!-- The Alfred mark on its own dark tile, so it reads the same on a light or a dark tab. -->
+  <rect width="48" height="48" rx="11" fill="#0a0f0d"/>
+  <g transform="translate(24 24) scale(0.8) translate(-24 -24)">
+    <path d="M24 5 8 43h8l8-21z" fill="#ecf3ef"/>
+    <path d="M24 5l16 38h-8l-8-21z" fill="#ecf3ef"/>
+    <path d="M12.5 25.5l9.5 5-9.5 5zM35.5 25.5l-9.5 5 9.5 5z" fill="#2bd69a"/>
+    <circle cx="24" cy="30.5" r="3" fill="#2bd69a"/>
+  </g>
 </svg>

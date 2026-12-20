@@ -96,12 +96,28 @@ class JobKind(StrEnum):
     GIVE_FEEDBACK = "give_feedback"
     MOCK_REPLY = "mock_reply"  # the interviewer's next message in a mock interview
     MOCK_SCORE = "mock_score"  # the scorecard at its end
+    REVIEW_CODE = "review_code"  # Alfred's review of a coding submission
+    ANSWER_ASK = "answer_ask"  # Alfred's answer to a question about a practice question
 
 
 class MockStatus(StrEnum):
     WAITING = "waiting"  # for the candidate's next message
     THINKING = "thinking"  # the interviewer is writing a reply
     SCORING = "scoring"  # over; the scorecard is being written
+    DONE = "done"
+
+
+class HelpStatus(StrEnum):
+    """Where something Alfred was asked for stands: a code review, or an answer."""
+
+    QUEUED = "queued"
+    WORKING = "working"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class SessionStatus(StrEnum):
+    UNDER_WAY = "under_way"
     DONE = "done"
 
 
@@ -440,6 +456,45 @@ class CodeSubmission(Base):
     outcome: Mapped[Outcome] = mapped_column(_status(Outcome))
     passed: Mapped[int]  # cases passed
     total: Mapped[int]
+    # Alfred's review, when the candidate asked for one: a coding.review.CodeReview.
+    review_status: Mapped[HelpStatus | None] = mapped_column(_status(HelpStatus))
+    review: Mapped[dict[str, Any] | None]
+    review_error: Mapped[str | None] = mapped_column(Text)
+    review_cost_usd: Mapped[float | None]
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Ask(Base):
+    """Something the student asked Alfred about a practice question, and the answer."""
+
+    __tablename__ = "asks"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("questions.id", ondelete="CASCADE"), index=True
+    )
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[HelpStatus] = mapped_column(_status(HelpStatus), default=HelpStatus.QUEUED)
+    error: Mapped[str | None] = mapped_column(Text)
+    answer: Mapped[dict[str, Any] | None]  # a questions.ask.Answer
+    cost_usd: Mapped[float | None]
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+    question: Mapped[QuestionRecord] = relationship()
+
+
+class FullInterview(Base):
+    """A timed interview in parts: coding, system design, then questions about the
+    candidate's own work. It owns no results: each part points at the problem, mock
+    interview or round it used, and the report reads what was done there in its time."""
+
+    __tablename__ = "full_interviews"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    status: Mapped[SessionStatus] = mapped_column(
+        _status(SessionStatus), default=SessionStatus.UNDER_WAY
+    )
+    parts: Mapped[list[dict[str, Any]]] = mapped_column(_Json)  # each a full.Part
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

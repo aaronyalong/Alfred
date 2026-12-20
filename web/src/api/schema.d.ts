@@ -219,6 +219,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coding/submissions/{submission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Submission */
+        get: operations["get_submission_api_coding_submissions__submission_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/coding/submissions/{submission_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Submission
+         * @description Queues Alfred's review of the code: its complexity, what holds up and what to change.
+         *     One model call. Poll the submission. Asking again after a failure tries again; a review
+         *     already written or under way is returned as it is.
+         */
+        post: operations["review_submission_api_coding_submissions__submission_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/full-interviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Full Interviews
+         * @description The latest full interviews, newest first. One under way, if any, is the first.
+         */
+        get: operations["list_full_interviews_api_full_interviews_get"];
+        put?: never;
+        /**
+         * Start Full Interview
+         * @description Starts a timed interview in parts: coding, system design, then "About you", each
+         *     where there is something to ask. The first part's clock starts now.
+         */
+        post: operations["start_full_interview_api_full_interviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/full-interviews/{interview_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Full Interview */
+        get: operations["get_full_interview_api_full_interviews__interview_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/full-interviews/{interview_id}/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next Part
+         * @description Ends the part under way and starts the next one; after the last, ends the interview.
+         */
+        post: operations["next_part_api_full_interviews__interview_id__next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/spaces/{space_id}/documents": {
         parameters: {
             query?: never;
@@ -453,6 +554,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/questions/{question_id}/asks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Asks
+         * @description What was asked about a question, oldest first. A copy in a mixed set and the question
+         *     it was copied from share one list.
+         */
+        get: operations["list_asks_api_questions__question_id__asks_get"];
+        put?: never;
+        /**
+         * Ask Alfred
+         * @description Queues Alfred's answer to something the student asks about a practice question,
+         *     from the document the question was written from. One model call. Poll the list.
+         */
+        post: operations["ask_alfred_api_questions__question_id__asks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/questions/{question_id}/flag": {
         parameters: {
             query?: never;
@@ -499,6 +626,52 @@ export interface components {
             /** Correct */
             correct: boolean;
         };
+        /** AskIn */
+        AskIn: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * AskOut
+         * @description A question to Alfred about a practice question, and its answer once ready.
+         */
+        AskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /** Text */
+            text: string;
+            status: components["schemas"]["HelpStatus"];
+            /** Error */
+            error: string | null;
+            /** Answer */
+            answer: string | null;
+            source: components["schemas"]["AskSourceOut"] | null;
+            /** Notes */
+            notes: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** AskSourceOut */
+        AskSourceOut: {
+            /** Document Name */
+            document_name: string;
+            unit: components["schemas"]["Unit"];
+            /** Page */
+            page: number;
+            /** Quote */
+            quote: string;
+        };
         /** AttemptIn */
         AttemptIn: {
             /** Answers */
@@ -544,6 +717,26 @@ export interface components {
              * @default
              */
             explanation: string;
+        };
+        /** CodeReview */
+        CodeReview: {
+            /** Summary */
+            summary: string;
+            /** Time */
+            time: string;
+            /** Space */
+            space: string;
+            /** Optimal */
+            optimal: boolean;
+            /** Went Well */
+            went_well: string[];
+            /** To Improve */
+            to_improve: string[];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
         };
         /**
          * CodingDetail
@@ -718,6 +911,12 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HelpStatus
+         * @description Where something Alfred was asked for stands: a code review, or an answer.
+         * @enum {string}
+         */
+        HelpStatus: "queued" | "working" | "ready" | "failed";
         /** ImportIn */
         ImportIn: {
             kind: components["schemas"]["ImportKind"];
@@ -925,6 +1124,42 @@ export interface components {
             issues: string[];
         };
         /**
+         * PartKind
+         * @enum {string}
+         */
+        PartKind: "coding" | "design" | "behavioral";
+        /**
+         * PartResult
+         * @description A part with how it went, for the page.
+         */
+        PartResult: {
+            kind: components["schemas"]["PartKind"];
+            /** Title */
+            title: string;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Target Id */
+            target_id?: string | null;
+            /** Problem Id */
+            problem_id?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Label */
+            label: string;
+            rating: components["schemas"]["Rating"] | null;
+            /** Pending */
+            pending: boolean;
+            /** Lines */
+            lines: string[];
+        };
+        /**
          * Pattern
          * @description The technique a problem practises; problems are grouped by it.
          * @enum {string}
@@ -958,6 +1193,28 @@ export interface components {
         ReplyIn: {
             /** Text */
             text: string;
+        };
+        /** Report */
+        Report: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            status: components["schemas"]["SessionStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: number | null;
+            /** Parts */
+            parts: components["schemas"]["PartResult"][];
+            /** Pending */
+            pending: boolean;
+            /** Focus Next */
+            focus_next: string | null;
         };
         /** ResponseIn */
         ResponseIn: {
@@ -998,6 +1255,18 @@ export interface components {
             created_at: string;
         };
         /**
+         * ReviewCounts
+         * @description A space's quiz questions, for its "review" button.
+         */
+        ReviewCounts: {
+            /** Questions */
+            questions: number;
+            /** Answered */
+            answered: number;
+            /** Due */
+            due: number;
+        };
+        /**
          * Role
          * @enum {string}
          */
@@ -1024,6 +1293,11 @@ export interface components {
              */
             notes: string[];
         };
+        /**
+         * SessionStatus
+         * @enum {string}
+         */
+        SessionStatus: "under_way" | "done";
         /** SetDetail */
         SetDetail: {
             /**
@@ -1173,6 +1447,7 @@ export interface components {
             coding: components["schemas"]["CodingSummary"][];
             /** Strengths */
             strengths: components["schemas"]["TopicStrength"][];
+            review: components["schemas"]["ReviewCounts"];
         };
         /** SpaceIn */
         SpaceIn: {
@@ -1271,7 +1546,7 @@ export interface components {
          * StepKind
          * @enum {string}
          */
-        StepKind: "mix" | "topic" | "coding" | "mock" | "continue_mock" | "round";
+        StepKind: "mix" | "topic" | "coding" | "mock" | "continue_mock" | "round" | "course";
         /** SubmissionIn */
         SubmissionIn: {
             /** Code */
@@ -1294,6 +1569,10 @@ export interface components {
             passed: number;
             /** Total */
             total: number;
+            review_status: components["schemas"]["HelpStatus"] | null;
+            review: components["schemas"]["CodeReview"] | null;
+            /** Review Error */
+            review_error: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1329,6 +1608,8 @@ export interface components {
             answered: number;
             /** Right */
             right: number;
+            /** Due */
+            due: number;
         };
         /** TrackProgress */
         TrackProgress: {
@@ -1347,6 +1628,8 @@ export interface components {
             answered: number;
             /** Right */
             right: number;
+            /** Due */
+            due: number;
             /** Coding */
             coding: number;
             /** Coding Solved */
@@ -1834,6 +2117,170 @@ export interface operations {
             };
         };
     };
+    get_submission_api_coding_submissions__submission_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_submission_api_coding_submissions__submission_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_full_interviews_api_full_interviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"][];
+                };
+            };
+        };
+    };
+    start_full_interview_api_full_interviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+        };
+    };
+    get_full_interview_api_full_interviews__interview_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_part_api_full_interviews__interview_id__next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_document_api_spaces__space_id__documents_post: {
         parameters: {
             query?: never;
@@ -2221,6 +2668,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResponseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_asks_api_questions__question_id__asks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_alfred_api_questions__question_id__asks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOut"];
                 };
             };
             /** @description Validation Error */

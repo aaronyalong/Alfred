@@ -1,15 +1,18 @@
 """Today: a short interview-prep plan, worked out from what has been practised so far.
 
 Rules, not a model call, so the page is free and instant. At most one step of each kind:
-1. Questions: a mixed set in the track with the most missed questions; else in a track that
-   is under way; else the first topic of a track not started; else a refresher.
+1. Questions: a mixed set in the track with the most questions due (missed last time, or
+   answered right long enough ago: see alfred.mix); else in a track that is under way; else
+   the first topic of a track not started; else a refresher of what is due soonest.
 2. Coding: the problem last tried and not solved; else a solved one that is due again (a
    week after it was first solved, then a month after each later time); else the next one
    never tried.
 3. A mock interview: one started in the last week and not finished; else a new one, if none
    was started in the last week.
 4. "About you": a round under way; else one not started; else the round with the most
-   answers that could be stronger.
+   answers due again: a day after an answer that needs work, three days after a solid one,
+   a month after a strong one.
+5. A course: a mixed set in the course with the most questions due, if any are.
 
 Each step also says whether that kind of practice was already done today.
 
@@ -50,9 +53,17 @@ from alfred.mock import Problem, Role, Stage
 from alfred.questions import Feedback, Rating
 
 MOCK_EVERY = timedelta(days=7)
+# How long an answer about your own work waits before its question is due again, by how it
+# was rated. A weak answer comes back while the feedback is fresh; a strong one, before the
+# story fades.
+ANSWER_AGAIN_AFTER = {
+    Rating.NEEDS_WORK: timedelta(days=1),
+    Rating.SOLID: timedelta(days=3),
+    Rating.STRONG: timedelta(days=30),
+}
 # A solved coding problem comes back this long after the first day it was solved, then this
-# long after each later one. Not spaced repetition proper (Phase 6), but it stops a solved
-# problem from being gone for good.
+# long after each later one. Longer waits than a quiz question's (alfred.mix): solving a
+# problem again takes twenty minutes, not twenty seconds.
 SOLVE_AGAIN_AFTER = (timedelta(days=7), timedelta(days=30))
 ACTIVITY_DAYS = 105  # 15 weeks, shown as a grid
 WEAK_SPOTS = 4
@@ -69,6 +80,7 @@ class StepKind(StrEnum):
     MOCK = "mock"  # a new mock interview
     CONTINUE_MOCK = "continue_mock"
     ROUND = "round"  # an "About you" interview round
+    COURSE = "course"  # a mixed set of a course's questions that are due
 
 
 class Step(_Frozen):
@@ -90,6 +102,15 @@ class TopicStrength(_Frozen):
     questions: int
     answered: int
     right: int
+    due: int  # due now: last answered wrong, or right long enough ago
+
+
+class ReviewCounts(_Frozen):
+    """A space's quiz questions, for its "review" button."""
+
+    questions: int
+    answered: int
+    due: int
 
 
 class TrackProgress(_Frozen):
@@ -99,6 +120,7 @@ class TrackProgress(_Frozen):
     questions: int
     answered: int
     right: int
+    due: int
     coding: int
     coding_solved: int
     mock_problems: int
@@ -126,10 +148,19 @@ class Today(_Frozen):
 
 def strengths(session: Session, space: Space) -> list[TopicStrength]:
     """Per document of the space, in order. Mixed sets count toward the questions they copy."""
-    return _strengths(space, mix.candidates(session, space.id))
+    return _strengths(space, mix.candidates(session, space.id), now())
 
 
-def _strengths(space: Space, candidates: list[mix.Candidate]) -> list[TopicStrength]:
+def review_counts(session: Session, space: Space) -> ReviewCounts:
+    candidates = mix.candidates(session, space.id)
+    return ReviewCounts(
+        questions=len(candidates),
+        answered=sum(c.last_correct is not None for c in candidates),
+        due=mix.due(candidates),
+    )
+
+
+def _strengths(space: Space, candidates: list[mix.Candidate], at: datetime) -> list[TopicStrength]:
     by_document: dict[uuid.UUID, list[mix.Candidate]] = defaultdict(list)
     for candidate in candidates:
         by_document[candidate.document_id].append(candidate)
@@ -139,6 +170,7 @@ def _strengths(space: Space, candidates: list[mix.Candidate]) -> list[TopicStren
             questions=len(found := by_document.get(document.id, [])),
             answered=sum(c.last_correct is not None for c in found),
             right=sum(c.last_correct is True for c in found),
+            due=mix.due(found, at),
         )
         for document in space.documents
     ]
@@ -154,24 +186,27 @@ def today(session: Session, since: datetime, at: datetime | None = None) -> Toda
     )
     quiz = {track.id: mix.candidates(session, track.id) for track in tracks}
     found = [
-        _quiz_step(tracks, quiz),
+        _quiz_step(tracks, quiz, at),
         _coding_step(tracks, at),
         _mock_step(tracks, at),
-        _round_step(session),
+        _round_step(session, at),
+        _course_step(session, at),
     ]
     done = _done(session, since)
     steps = [s.model_copy(update={"done_today": done[_GROUP[s.kind]]}) for s in found if s]
     activity = _activity(session, since)
     return Today(
         steps=steps,
-        tracks=[_progress(t, quiz[t.id]) for t in tracks],
-        weak_spots=_weak_spots(tracks, quiz),
+        tracks=[_progress(t, quiz[t.id], at) for t in tracks],
+        weak_spots=_weak_spots(tracks, quiz, at),
         activity=activity,
         streak=_streak(activity),
     )
 
 
-def _weak_spots(tracks: list[Space], quiz: dict[uuid.UUID, list[mix.Candidate]]) -> list[WeakSpot]:
+def _weak_spots(
+    tracks: list[Space], quiz: dict[uuid.UUID, list[mix.Candidate]], at: datetime
+) -> list[WeakSpot]:
     """Topics with missed questions: the lowest share right first, then the most missed."""
     spots = [
         WeakSpot(
@@ -183,7 +218,7 @@ def _weak_spots(tracks: list[Space], quiz: dict[uuid.UUID, list[mix.Candidate]])
         )
         for track in tracks
         for document, strength in zip(
-            track.documents, _strengths(track, quiz[track.id]), strict=True
+            track.documents, _strengths(track, quiz[track.id], at), strict=True
         )
         if strength.right < strength.answered
     ]
@@ -222,7 +257,7 @@ def _streak(activity: list[int]) -> int:
     return streak
 
 
-def _progress(track: Space, candidates: list[mix.Candidate]) -> TrackProgress:
+def _progress(track: Space, candidates: list[mix.Candidate], at: datetime) -> TrackProgress:
     coding = track.coding_problems
     return TrackProgress(
         id=track.id,
@@ -231,6 +266,7 @@ def _progress(track: Space, candidates: list[mix.Candidate]) -> TrackProgress:
         questions=len(candidates),
         answered=sum(c.last_correct is not None for c in candidates),
         right=sum(c.last_correct is True for c in candidates),
+        due=mix.due(candidates, at),
         coding=len(coding),
         coding_solved=sum(_solved(p) for p in coding),
         mock_problems=len(track.problems or []),
@@ -241,13 +277,17 @@ def _progress(track: Space, candidates: list[mix.Candidate]) -> TrackProgress:
 # --- Questions --------------------------------------------------------------------------------
 
 
-def _quiz_step(tracks: list[Space], quiz: dict[uuid.UUID, list[mix.Candidate]]) -> Step | None:
+def _quiz_step(
+    tracks: list[Space], quiz: dict[uuid.UUID, list[mix.Candidate]], at: datetime
+) -> Step | None:
+    # (track, missed, answered, questions, answered right and due again)
     stats = [
         (
             track,
-            sum(c.last_correct is False for c in quiz[track.id]),  # missed
-            sum(c.last_correct is not None for c in quiz[track.id]),  # answered
+            sum(c.last_correct is False for c in quiz[track.id]),
+            sum(c.last_correct is not None for c in quiz[track.id]),
             len(quiz[track.id]),
+            sum(c.last_correct is True and c.is_due(at) for c in quiz[track.id]),
         )
         for track in tracks
         if quiz[track.id]
@@ -255,19 +295,18 @@ def _quiz_step(tracks: list[Space], quiz: dict[uuid.UUID, list[mix.Candidate]]) 
     if not stats:
         return None
 
-    track, missed, _, _ = max(stats, key=lambda s: s[1])
-    if missed:
+    track, missed, _, _, old = max(stats, key=lambda s: s[1] + s[4])
+    if missed or old:
         return Step(
             kind=StepKind.MIX,
             title=f"A mixed set in {track.name}",
-            reason=f"{_count(missed, 'question')} you missed last time "
-            f"{'comes' if missed == 1 else 'come'} back first.",
+            reason=_due_reason(missed, old),
             space_id=track.id,
         )
 
     under_way = [s for s in stats if 0 < s[2] < s[3]]
     if under_way:
-        track, _, answered, total = min(under_way, key=lambda s: s[2] / s[3])
+        track, _, answered, total, _ = min(under_way, key=lambda s: s[2] / s[3])
         return Step(
             kind=StepKind.MIX,
             title=f"A mixed set in {track.name}",
@@ -276,7 +315,7 @@ def _quiz_step(tracks: list[Space], quiz: dict[uuid.UUID, list[mix.Candidate]]) 
             space_id=track.id,
         )
 
-    for track, _, answered, _ in stats:
+    for track, _, answered, _, _ in stats:
         bank = _first_bank(track) if answered == 0 else None
         if bank:
             return Step(
@@ -288,17 +327,37 @@ def _quiz_step(tracks: list[Space], quiz: dict[uuid.UUID, list[mix.Candidate]]) 
                 target_id=bank.id,
             )
 
-    # Everything answered, and right: bring back what was seen longest ago.
-    def oldest(stat: tuple[Space, int, int, int]) -> datetime:
-        return min(c.last_seen for c in quiz[stat[0].id] if c.last_seen)
+    # Everything answered and right, and nothing due: bring forward what is due soonest.
+    def soonest(stat: tuple[Space, int, int, int, int]) -> datetime:
+        return min(c.due_at for c in quiz[stat[0].id] if c.due_at)
 
-    track = min(stats, key=oldest)[0]
+    track = min(stats, key=soonest)[0]
+    days = max((soonest((track, 0, 0, 0, 0)) - at).days, 0)
+    when = "tomorrow" if days <= 1 else f"in {days} days"
     return Step(
         kind=StepKind.MIX,
         title=f"A refresher in {track.name}",
-        reason="Your latest answer to every question is right. "
-        "This brings back the ones you saw longest ago.",
+        reason=f"Nothing is due today: the next question comes back {when}. "
+        "This brings the soonest ones forward.",
         space_id=track.id,
+    )
+
+
+def _due_reason(missed: int, old: int) -> str:
+    """Why a mixed set is next: questions missed last time, and right ones due again."""
+    if not old:
+        return (
+            f"{_count(missed, 'question')} you missed last time "
+            f"{'comes' if missed == 1 else 'come'} back first."
+        )
+    if not missed:
+        return (
+            f"{_count(old, 'question')} you got right a while ago "
+            f"{'is' if old == 1 else 'are'} due again."
+        )
+    return (
+        f"{_count(missed, 'question')} you missed last time and {old} you got right a "
+        "while ago are due."
     )
 
 
@@ -385,15 +444,10 @@ def _mock_step(tracks: list[Space], at: datetime) -> Step | None:
     last = max((m.created_at for m in interviews), default=None)
     if last and at - last < MOCK_EVERY:
         return None
-    with_problems = [t for t in tracks if t.problems]
-    if not with_problems:
+    picked = pick_mock(tracks)
+    if picked is None:
         return None
-    # The track practised least, then its problem taken least; file order breaks ties.
-    track = min(with_problems, key=lambda t: len(t.mock_interviews))
-    taken = [Problem.model_validate(m.problem).id for m in track.mock_interviews]
-    problem = min(
-        (Problem.model_validate(p) for p in track.problems or []), key=lambda p: taken.count(p.id)
-    )
+    track, problem = picked
     days = (at - last).days if last else 0
     return Step(
         kind=StepKind.MOCK,
@@ -405,10 +459,24 @@ def _mock_step(tracks: list[Space], at: datetime) -> Step | None:
     )
 
 
+def pick_mock(tracks: list[Space]) -> tuple[Space, Problem] | None:
+    """The mock interview problem to take next: in the track practised least, the problem
+    taken least; file order breaks ties."""
+    with_problems = [t for t in tracks if t.problems]
+    if not with_problems:
+        return None
+    track = min(with_problems, key=lambda t: len(t.mock_interviews))
+    taken = [Problem.model_validate(m.problem).id for m in track.mock_interviews]
+    problem = min(
+        (Problem.model_validate(p) for p in track.problems or []), key=lambda p: taken.count(p.id)
+    )
+    return track, problem
+
+
 # --- About you ----------------------------------------------------------------------------------
 
 
-def _round_step(session: Session) -> Step | None:
+def _round_step(session: Session, at: datetime) -> Step | None:
     rounds = list(
         session.scalars(
             select(PracticeSet)
@@ -424,14 +492,14 @@ def _round_step(session: Session) -> Step | None:
     if not rounds:
         return None
     ratings = _round_ratings(session, [r.id for r in rounds])
-    # (round, questions, answered, answers that could be stronger)
+    # (round, questions, answered, answers due again)
     stats: list[tuple[PracticeSet, int, int, int]] = []
     for record in rounds:
         total = sum(q.problems is None for q in record.questions)
         rated = ratings.get(record.id, {})
-        weak = sum(rating is not Rating.STRONG for rating in rated.values())
+        due = sum(at - said >= ANSWER_AGAIN_AFTER[rating] for rating, said in rated.values())
         if total:
-            stats.append((record, total, len(rated), weak))
+            stats.append((record, total, len(rated), due))
     if not stats:
         return None
 
@@ -453,22 +521,28 @@ def _round_step(session: Session) -> Step | None:
     if fresh:
         record, total, _, _ = fresh[-1]
         return step(record, "Start your round", f"{_count(total, 'question')} about your own work.")
-    record, _, _, weak = max(stats, key=lambda s: s[3])
-    if weak == 0:
+    record, _, _, due = max(stats, key=lambda s: s[3])
+    if due == 0:
         return None
     return step(
         record,
         "Retake your round",
-        f"{_count(weak, 'answer')} could be stronger. Last time's ratings are shown as you go.",
+        f"{_count(due, 'answer')} {'is' if due == 1 else 'are'} due again. "
+        "Last time's ratings are shown as you go.",
     )
 
 
 def _round_ratings(
     session: Session, set_ids: list[uuid.UUID]
-) -> dict[uuid.UUID, dict[uuid.UUID, Rating]]:
-    """Per round, the rating of each question's latest answer with feedback."""
+) -> dict[uuid.UUID, dict[uuid.UUID, tuple[Rating, datetime]]]:
+    """Per round, how each question's latest answer with feedback was rated, and when."""
     rows = session.execute(
-        select(QuestionRecord.set_id, ResponseRecord.question_id, ResponseRecord.feedback)
+        select(
+            QuestionRecord.set_id,
+            ResponseRecord.question_id,
+            ResponseRecord.feedback,
+            ResponseRecord.created_at,
+        )
         .join(QuestionRecord, QuestionRecord.id == ResponseRecord.question_id)
         .where(
             QuestionRecord.set_id.in_(set_ids),
@@ -476,10 +550,39 @@ def _round_ratings(
         )
         .order_by(ResponseRecord.created_at)
     )
-    ratings: dict[uuid.UUID, dict[uuid.UUID, Rating]] = defaultdict(dict)
-    for set_id, question_id, feedback in rows:  # oldest first: a later answer replaces it
-        ratings[set_id][question_id] = Feedback.model_validate(feedback).rating
+    ratings: dict[uuid.UUID, dict[uuid.UUID, tuple[Rating, datetime]]] = defaultdict(dict)
+    for set_id, question_id, feedback, said in rows:  # oldest first: a later answer replaces it
+        ratings[set_id][question_id] = (Feedback.model_validate(feedback).rating, said)
     return ratings
+
+
+# --- Courses ------------------------------------------------------------------------------------
+
+
+def _course_step(session: Session, at: datetime) -> Step | None:
+    """The course with the most questions due. A course with nothing due isn't brought up:
+    courses are studied on their own pages, and the plan is for interview prep first."""
+    courses = session.scalars(
+        select(Space).where(Space.kind == SpaceKind.COURSE).order_by(Space.created_at)
+    )
+    stats = [(course, mix.candidates(session, course.id)) for course in courses]
+    due = [
+        (
+            course,
+            sum(c.last_correct is False for c in found),
+            sum(c.last_correct is True and c.is_due(at) for c in found),
+        )
+        for course, found in stats
+    ]
+    course, missed, old = max(due, key=lambda d: d[1] + d[2], default=(None, 0, 0))
+    if course is None or not (missed or old):
+        return None
+    return Step(
+        kind=StepKind.COURSE,
+        title=f"Review {course.name}",
+        reason=_due_reason(missed, old),
+        space_id=course.id,
+    )
 
 
 # --- Done today ---------------------------------------------------------------------------------
@@ -491,6 +594,7 @@ _GROUP = {
     StepKind.MOCK: "mock",
     StepKind.CONTINUE_MOCK: "mock",
     StepKind.ROUND: "round",
+    StepKind.COURSE: "course",
 }
 
 
@@ -511,7 +615,13 @@ def _done(session: Session, since: datetime) -> dict[str, bool]:
         .join(Space)
         .where(Space.kind == SpaceKind.PERSONAL, ResponseRecord.created_at >= since)
     )
-    queries = {"quiz": quiz, "coding": coding, "mock": mock, "round": answered}
+    course = (
+        select(Attempt.id)
+        .join(PracticeSet)
+        .join(Space)
+        .where(Space.kind == SpaceKind.COURSE, Attempt.created_at >= since)
+    )
+    queries = {"quiz": quiz, "coding": coding, "mock": mock, "round": answered, "course": course}
     return {name: session.scalar(query.limit(1)) is not None for name, query in queries.items()}
 
 

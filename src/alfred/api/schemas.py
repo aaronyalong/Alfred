@@ -16,9 +16,11 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from alfred.coding import Case, Compare, Difficulty, Pattern, Shape, Speed
+from alfred.coding.review import CodeReview
 from alfred.db.models import (
     DocumentStatus,
     FeedbackStatus,
+    HelpStatus,
     ImportKind,
     ImportStatus,
     MockStatus,
@@ -33,7 +35,7 @@ from alfred.ingest import SourceFormat, Unit
 from alfred.mock import Role, Scorecard, Stage
 from alfred.questions import Bloom, InterviewKind, Rating
 from alfred.questions.interview import MAX_FOLLOW_UPS
-from alfred.today import TopicStrength
+from alfred.today import ReviewCounts, TopicStrength
 
 MAX_QUESTIONS = 50
 
@@ -176,6 +178,7 @@ class SpaceDetail(BaseModel):
     mock_interviews: list[MockSummary]
     coding: list[CodingSummary]  # drills only: coding problems
     strengths: list[TopicStrength]  # drills only: per topic, how its questions stand
+    review: ReviewCounts  # its quiz questions: how many there are, and how many are due
 
 
 class MockIn(_In):
@@ -207,6 +210,10 @@ class SubmissionOut(BaseModel):
     outcome: Outcome
     passed: int
     total: int
+    # Alfred's review of the code: None until the candidate asks for one.
+    review_status: HelpStatus | None
+    review: CodeReview | None  # once review_status is ready
+    review_error: str | None
     created_at: datetime
 
 
@@ -382,3 +389,28 @@ class ResponseOut(BaseModel):
 
 class FlagIn(_In):
     flagged: bool
+
+
+class AskIn(_In):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+class AskSourceOut(BaseModel):
+    document_name: str
+    unit: Unit
+    page: int
+    quote: str
+
+
+class AskOut(BaseModel):
+    """A question to Alfred about a practice question, and its answer once ready."""
+
+    id: uuid.UUID
+    question_id: uuid.UUID
+    text: str
+    status: HelpStatus
+    error: str | None
+    answer: str | None
+    source: AskSourceOut | None  # where the material says it, when it does
+    notes: list[str]
+    created_at: datetime

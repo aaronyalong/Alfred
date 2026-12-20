@@ -47,6 +47,13 @@ export type Step = Schemas["Step"];
 export type StepKind = Schemas["StepKind"];
 export type TrackProgress = Schemas["TrackProgress"];
 export type TopicStrength = Schemas["TopicStrength"];
+export type ReviewCounts = Schemas["ReviewCounts"];
+export type CodeReview = Schemas["CodeReview"];
+export type HelpStatus = Schemas["HelpStatus"];
+export type AskOut = Schemas["AskOut"];
+export type FullReport = Schemas["Report"];
+export type PartResult = Schemas["PartResult"];
+export type PartKind = Schemas["PartKind"];
 
 // The API is served from the same origin as the page (the dev server forwards /api to it).
 export const api = createClient<paths>({

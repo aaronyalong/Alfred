@@ -2,11 +2,13 @@ import { Suspense, lazy } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { LogoMark } from "./components/Logo";
+import { SessionBar } from "./components/SessionBar";
 import { Loading } from "./components/Status";
 import { AboutYouPage } from "./pages/AboutYouPage";
 import { CoursePage } from "./pages/CoursePage";
 import { CoursesPage } from "./pages/CoursesPage";
 import { DrillsPage } from "./pages/DrillsPage";
+import { FullInterviewPage, FullInterviewStart } from "./pages/FullInterviewPage";
 import { NewSetPage } from "./pages/NewSetPage";
 import { MockInterviewPage } from "./pages/MockInterviewPage";
 import { SetPage } from "./pages/SetPage";
@@ -26,7 +28,7 @@ export function App() {
       ? "home"
       : pathname.startsWith("/about-you")
         ? "about-you"
-        : ["/drills", "/mock", "/coding"].some((prefix) => pathname.startsWith(prefix))
+        : ["/drills", "/mock", "/coding", "/interview"].some((p) => pathname.startsWith(p))
           ? "drills"
           : "courses";
   const current = (name: typeof section) => (section === name ? "page" : undefined);
@@ -54,6 +56,7 @@ export function App() {
           </nav>
         </div>
       </header>
+      <SessionBar />
       <main className="main">
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -66,6 +69,8 @@ export function App() {
           <Route path="/about-you" element={<AboutYouPage />} />
           <Route path="/sets/:setId" element={<SetPage />} />
           <Route path="/mock/:interviewId" element={<MockInterviewPage />} />
+          <Route path="/interview" element={<FullInterviewStart />} />
+          <Route path="/interview/:interviewId" element={<FullInterviewPage />} />
           <Route
             path="/coding/:problemId"
             element={

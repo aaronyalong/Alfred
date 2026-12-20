@@ -17,6 +17,7 @@ from alfred.db.models import (
 from alfred.db.session import Sessions
 from alfred.worker import Worker
 from tests.test_coding import GOOD, write
+from tests.web.test_api import ready_set
 from tests.web.test_drills import drills, load
 from tests.web.test_interviews import about_you, start_round
 from tests.web.test_mixes import MISS, WRITES, answer, bank, two_topics
@@ -100,6 +101,66 @@ def test_missed_questions_come_first_then_the_rest_then_a_refresher(
     assert (track["answered"], track["right"]) == (4, 4)
 
 
+def test_right_answers_come_back_on_a_schedule(
+    client: TestClient, sessions: Sessions, track_dir: Path
+) -> None:
+    load(sessions, two_topics(track_dir))
+    space = drills(client)
+    for topic in ("Caching", "Basics"):
+        answer(client, bank(space, topic), {MISS: True, WRITES: True})
+
+    def quiz(days: int) -> today.Step:
+        with sessions() as session:
+            at = datetime.now(UTC) + timedelta(days=days)
+            found = today.today(session, at, at=at)
+            due[days] = found.tracks[0].due
+            return next(s for s in found.steps if s.kind == "mix")
+
+    due: dict[int, int] = {}
+
+    # Right today: nothing is due, and the plan says when the next one is.
+    assert quiz(0).reason == (
+        "Nothing is due today: the next question comes back tomorrow. "
+        "This brings the soonest ones forward."
+    )
+    assert quiz(1).reason == "4 questions you got right a while ago are due again."
+    assert due == {0: 0, 1: 4}
+
+    # Right again a day later would wait three days; a miss is due at once.
+    answer(client, bank(space, "Caching"), {MISS: False})
+    assert quiz(0).reason == "1 question you missed last time comes back first."
+    assert quiz(2).reason == (
+        "1 question you missed last time and 3 you got right a while ago are due."
+    )
+
+
+def test_a_course_joins_the_plan_only_when_its_questions_are_due(
+    client: TestClient, worker: Worker, lecture: Path
+) -> None:
+    practice = ready_set(client, worker, lecture)
+    assert step(client, "course") is None  # nothing answered: courses aren't pushed
+    assert client.get(f"/api/spaces/{practice['space_id']}").json()["review"] == {
+        "questions": 2,
+        "answered": 0,
+        "due": 0,
+    }
+
+    first, second = practice["items"]
+    wrong = (first["answer"] + 1) % 4
+    answers = [
+        {"question_id": first["id"], "answer": wrong},
+        {"question_id": second["id"], "answer": second["answer"]},
+    ]
+    client.post(f"/api/sets/{practice['id']}/attempts", json={"answers": answers})
+
+    course = step(client, "course")
+    assert course and course["title"] == "Review Cloud Computing"
+    assert course["reason"] == "1 question you missed last time comes back first."
+    assert (course["space_id"], course["done_today"]) == (practice["space_id"], True)
+    assert step(client, "course", since=TOMORROW)["done_today"] is False  # type: ignore[index]
+    assert client.get(f"/api/spaces/{practice['space_id']}").json()["review"]["due"] == 1
+
+
 def test_a_tracks_page_gets_each_topics_strength(
     client: TestClient, sessions: Sessions, track_dir: Path
 ) -> None:
@@ -113,8 +174,10 @@ def test_a_tracks_page_gets_each_topics_strength(
         "questions": 2,
         "answered": 2,
         "right": 1,
+        "due": 1,  # the miss; the right answer waits a day
     }
-    assert (basics["questions"], basics["answered"]) == (2, 0)
+    assert (basics["questions"], basics["answered"], basics["due"]) == (2, 0, 0)
+    assert drills(client)["review"] == {"questions": 4, "answered": 2, "due": 1}
 
 
 def test_coding_suggests_the_problem_being_tried_until_it_is_solved(
@@ -264,14 +327,23 @@ def test_an_about_you_round_is_started_then_retaken_until_it_is_strong(
         client.post(f"/api/questions/{item['id']}/responses", json={"text": text})
         assert interview_worker.run_next()
 
-    say("I used a VPC.")  # rated solid
-    round_step = step(client, "round")
-    assert round_step and round_step["title"] == "Retake your round: Interview round 1"
-    assert round_step["reason"].startswith("1 answer could be stronger.")
-    assert round_step["done_today"] is True
+    def in_days(days: int) -> today.Step | None:
+        with interview_worker.sessions() as session:
+            at = datetime.now(UTC) + timedelta(days=days)
+            steps = today.today(session, at, at=at).steps
+            return next((s for s in steps if s.kind == "round"), None)
 
-    say("I used a VPC: a logically isolated section of the AWS cloud.")  # rated strong
+    say("I used a VPC.")  # rated solid: due again in three days
     assert step(client, "round") is None
+    assert in_days(2) is None
+    round_step = in_days(3)
+    assert round_step and round_step.title == "Retake your round: Interview round 1"
+    assert round_step.reason.startswith("1 answer is due again.")
+
+    say("I used a VPC: a logically isolated section of the AWS cloud.")  # strong: in a month
+    assert in_days(3) is None
+    assert in_days(29) is None
+    assert in_days(30) is not None
 
 
 def day_began(hours_from_now: int) -> str:

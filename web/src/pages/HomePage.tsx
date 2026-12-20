@@ -7,6 +7,7 @@ import { AlfredCore } from "../components/Alfred";
 import { ErrorNote, Loading, Pill } from "../components/Status";
 import { MIX_QUESTIONS } from "../drills";
 import { percent, plural } from "../quiz";
+import { useTitle } from "../title";
 import {
   KIND_LABELS,
   cardTitle,
@@ -15,6 +16,7 @@ import {
   ringArcs,
   shortLabel,
   sideSteps,
+  startsMix,
   pulse,
   startLine,
   totals,
@@ -26,6 +28,7 @@ import {
  * courses, interview prep and weak spots below. */
 export function HomePage() {
   const today = useToday();
+  useTitle(null);
   if (!today.data) return <Loading error={today.error} />;
   const data = today.data;
 
@@ -139,7 +142,7 @@ function StepButton({
 
   function run() {
     if (pending) return;
-    if (step.kind === "mix") {
+    if (startsMix(step)) {
       mix.mutate(MIX_QUESTIONS, { onSuccess: (set) => navigate(`/sets/${set.id}`) });
     } else if (step.kind === "mock") {
       mock.mutate(step.problem_id!, { onSuccess: (made) => navigate(`/mock/${made.id}`) });
@@ -161,7 +164,7 @@ function StepButton({
   });
 
   const label = `${shortLabel(step)}: ${step.title}`;
-  if (step.kind === "mix" || step.kind === "mock") {
+  if (startsMix(step) || step.kind === "mock") {
     return (
       <>
         <button
@@ -379,10 +382,16 @@ function PrepPanel({ tracks }: { tracks: TrackProgress[] }) {
             <span className="prep-name">{track.name}</span>
             <span className="mono small muted">
               {track.right}/{track.questions}
+              {track.due > 0 && ` · ${track.due} due`}
               {track.coding > 0 && ` · ${track.coding_solved}/${track.coding} coded`}
             </span>
           </Link>
         ))}
+        <Link to="/interview" className="prep-row">
+          <span className="legend-dot legend-dot-plain" aria-hidden="true" />
+          <span className="prep-name">Full interview</span>
+          <span className="mono small muted">timed · three parts</span>
+        </Link>
         <Link to="/about-you" className="prep-row">
           <span className="legend-dot legend-dot-plain" aria-hidden="true" />
           <span className="prep-name">About you</span>

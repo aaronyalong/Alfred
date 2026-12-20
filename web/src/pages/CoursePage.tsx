@@ -1,16 +1,21 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { useDeleteSpace, useSpace } from "../api/hooks";
+import type { ReviewCounts } from "../api/client";
+import { useCreateMix, useDeleteSpace, useSpace } from "../api/hooks";
 import { courseSuggestion } from "../alfred";
 import { AlfredSays } from "../components/Alfred";
 import { DocumentList, UploadZone } from "../components/Documents";
 import { SetList } from "../components/Sets";
 import { ErrorNote, Loading } from "../components/Status";
+import { MIX_QUESTIONS } from "../drills";
 import { plural } from "../quiz";
+import { useTitle } from "../title";
+import { dueNote } from "../today";
 
 export function CoursePage() {
   const { courseId = "" } = useParams();
   const course = useSpace(courseId);
+  useTitle(course.data?.name);
 
   if (!course.data) return <Loading error={course.error} />;
   const { name, documents, sets } = course.data;
@@ -62,6 +67,9 @@ export function CoursePage() {
             <span className="muted small">Needs a document that is ready.</span>
           )}
         </div>
+        {course.data.review.answered > 0 && (
+          <ReviewLine courseId={courseId} review={course.data.review} />
+        )}
         <SetList sets={sets} empty="No practice sets yet." />
       </section>
 
@@ -91,6 +99,40 @@ function DeleteCourse({ courseId, name }: { courseId: string; name: string }) {
         Delete this course
       </button>
       <ErrorNote error={remove.error} />
+    </div>
+  );
+}
+
+/** A mixed set from the course's own questions: the ones that are due first. Free. */
+function ReviewLine({ courseId, review }: { courseId: string; review: ReviewCounts }) {
+  const create = useCreateMix(courseId);
+  const navigate = useNavigate();
+  const count = Math.min(MIX_QUESTIONS, review.questions);
+
+  return (
+    <div className="card list">
+      <div className="list-row">
+        <div className="list-main">
+          <span className="list-title">Review what you've practiced</span>
+          <span className="small muted mono">
+            {dueNote(review.due)}
+            {plural(count, "question")} · due ones come back first · free
+          </span>
+          <ErrorNote error={create.error} />
+        </div>
+        <div className="list-side">
+          <button
+            type="button"
+            className={`button button-small${review.due > 0 ? " button-primary" : ""}`}
+            disabled={create.isPending}
+            onClick={() =>
+              create.mutate(MIX_QUESTIONS, { onSuccess: (set) => navigate(`/sets/${set.id}`) })
+            }
+          >
+            Start a review
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

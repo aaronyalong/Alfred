@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
@@ -288,4 +288,83 @@ test("a solved problem that is due again offers a fresh start", async () => {
   expect(screen.getByText(/it's due again/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Start from the starter code" }));
   expect(screen.getByLabelText("Your code")).toHaveValue(problem.starter);
+});
+
+const submitted = {
+  id: "s9",
+  outcome: "passed" as const,
+  passed: 3,
+  total: 3,
+  review_status: null,
+  review: null,
+  review_error: null,
+  created_at: "2026-12-19T10:00:00Z",
+};
+
+test("a review is written only when asked for, then shown with what to change", async () => {
+  const user = userEvent.setup();
+  let polls = 0;
+  const calls = serve({
+    "GET /api/coding/c1": () => ({ ...problem, submissions: 1, history: [submitted] }),
+    "POST /api/coding/submissions/s9/review": () => ({ ...submitted, review_status: "queued" }),
+    "GET /api/coding/submissions/s9": () => {
+      polls += 1;
+      if (polls === 1) return { ...submitted, review_status: "working" };
+      return {
+        ...submitted,
+        review_status: "ready",
+        review: {
+          summary: "Correct, but it checks every pair.",
+          time: "O(n²)",
+          space: "O(1)",
+          optimal: false,
+          went_well: ["Clear names."],
+          to_improve: ["Use that `prices` is sorted."],
+          notes: [],
+        },
+      };
+    },
+  });
+  renderProblem();
+
+  const ask = await screen.findByRole("button", { name: "Review my code" });
+  expect(screen.getByText("API credit: under 1¢ a review")).toBeInTheDocument();
+  expect(calls.filter((c) => c.includes("review"))).toEqual([]);
+
+  await user.click(ask);
+  expect(await screen.findByText("Reading your code…")).toBeInTheDocument();
+
+  const review = await screen.findByRole("region", { name: "Alfred's review" }, { timeout: 4000 });
+  expect(within(review).getByText("Correct, but it checks every pair.")).toBeInTheDocument();
+  expect(within(review).getByText("O(n²) time · O(1) space")).toBeInTheDocument();
+  expect(within(review).getByText("Slower than the reference")).toBeInTheDocument();
+  expect(within(review).getByText("Clear names.")).toBeInTheDocument();
+  expect(within(review).getByText("prices", { selector: "code" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Review my code" })).not.toBeInTheDocument();
+  expect(polls).toBe(2);
+}, 15000);
+
+test("a review that failed says why and can be tried again", async () => {
+  serve({
+    "GET /api/coding/c1": () => ({
+      ...problem,
+      submissions: 1,
+      history: [
+        {
+          ...submitted,
+          review_status: "failed",
+          review_error: "The API account is out of credit.",
+        },
+      ],
+    }),
+    "GET /api/coding/submissions/s9": () => ({
+      ...submitted,
+      review_status: "failed",
+      review_error: "The API account is out of credit.",
+    }),
+  });
+  renderProblem();
+
+  expect(await screen.findByRole("button", { name: "Try the review again" })).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("The API account is out of credit.");
 });

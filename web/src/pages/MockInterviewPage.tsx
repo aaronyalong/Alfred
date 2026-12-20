@@ -20,11 +20,13 @@ import {
   stagePhrase,
 } from "../mock";
 import { spacePath } from "../paths";
+import { useTitle } from "../title";
 
 /** A mock design interview: a chat with Alfred as the interviewer, then a scorecard. */
 export function MockInterviewPage() {
   const { interviewId = "" } = useParams();
   const interview = useMockInterview(interviewId);
+  useTitle(interview.data && `Mock interview: ${interview.data.title}`);
   if (!interview.data) return <Loading error={interview.error} />;
   const data = interview.data;
 
@@ -212,7 +214,7 @@ function ScorecardView({ card }: { card: Scorecard }) {
         {card.stages.map((stage) => (
           <section key={stage.stage} className="stage-score stack-tight">
             <div className="row">
-              <h3>{stageLabel(stage.stage)}</h3>
+              <h2>{stageLabel(stage.stage)}</h2>
               <StagePill rating={stage.rating} />
             </div>
             {stage.went_well.length > 0 && (

@@ -51,6 +51,7 @@ const today: Today = {
       questions: 111,
       answered: 30,
       right: 27,
+      due: 4,
       coding: 0,
       coding_solved: 0,
       mock_problems: 4,
@@ -63,6 +64,7 @@ const today: Today = {
       questions: 56,
       answered: 0,
       right: 0,
+      due: 0,
       coding: 10,
       coding_solved: 1,
       mock_problems: 0,
@@ -172,9 +174,13 @@ test("progress, activity, courses, tracks and weak spots sit around the plan", a
     "href",
     "/courses/c1",
   );
-  expect(screen.getByRole("link", { name: /System design\s*27\/111/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /System design\s*27\/111 · 4 due/ })).toHaveAttribute(
     "href",
     "/drills/t1",
+  );
+  expect(screen.getByRole("link", { name: /Full interview/ })).toHaveAttribute(
+    "href",
+    "/interview",
   );
   expect(screen.getByRole("link", { name: /SWE fundamentals.*1\/10 coded/ })).toHaveAttribute(
     "href",
@@ -199,6 +205,32 @@ test("a mixed set is made, then opened", async () => {
   await user.click((await center()).getByRole("button", { name: /A mixed set in System design/ }));
   expect(await screen.findByText("Set page")).toBeInTheDocument();
   expect(asked).toEqual({ count: 10 });
+});
+
+test("a course whose questions are due is reviewed as a mixed set of its own", async () => {
+  const user = userEvent.setup();
+  const calls = serve({
+    ...routes({ "POST /api/spaces/c1/mixes": () => ({ id: "s8", space_id: "c1" }) }),
+    "GET /api/today": () => ({
+      ...today,
+      steps: [
+        {
+          ...base,
+          kind: "course",
+          title: "Review Cloud Computing",
+          reason: "4 questions are due again.",
+          space_id: "c1",
+        },
+        ...today.steps,
+      ],
+    }),
+  });
+  renderHome();
+
+  await user.click((await center()).getByRole("button", { name: /Review Cloud Computing/ }));
+  expect(await screen.findByText("Set page")).toBeInTheDocument();
+  expect(calls).toContain("POST /api/spaces/c1/mixes");
+  expect(document.title).toBe("Alfred");
 });
 
 test("a mock interview is started on its problem, then opened", async () => {

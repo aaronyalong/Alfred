@@ -16,6 +16,7 @@ export const KIND_LABELS: Record<StepKind, string> = {
   mock: "Mock interview",
   continue_mock: "Mock interview",
   round: "About you",
+  course: "Course",
 };
 
 /** What a step costs: most are free; the ones Claude reads use API credit. */
@@ -67,7 +68,14 @@ export function shortLabel(step: Step): string {
       return "Resume the interview";
     case "round":
       return "Open your round";
+    case "course":
+      return "Review the course";
   }
+}
+
+/** Steps that start by making a mixed set in the step's space. */
+export function startsMix(step: Step): boolean {
+  return step.kind === "mix" || step.kind === "course";
 }
 
 /** A step's title on its card: the part after "A mock interview: ", where there is one. */
@@ -79,7 +87,7 @@ export function cardTitle(step: Step): string {
 /** The cards beside Alfred: every step but the questions, which the bubble is about. With
  * fewer than two, the questions get a card too, so the side isn't bare. */
 export function sideSteps(steps: Step[]): Step[] {
-  const others = steps.filter((s) => s.kind !== "mix" && s.kind !== "topic");
+  const others = steps.filter((s) => !["mix", "topic", "course"].includes(s.kind));
   return others.length >= 2 ? others : steps;
 }
 
@@ -141,7 +149,17 @@ export function describeStrength(strength: TopicStrength | undefined): string | 
   if (!strength || strength.answered === 0) return null;
   const missed = strength.answered - strength.right;
   const base = `${strength.right} of ${strength.questions} right`;
-  return missed > 0 ? `${base} · ${missed} to win back` : base;
+  // Missed questions are due too, so only the right ones that came back are added.
+  const back = strength.due - missed;
+  const parts = [base];
+  if (missed > 0) parts.push(`${missed} to win back`);
+  if (back > 0) parts.push(`${back} due again`);
+  return parts.join(" · ");
+}
+
+/** How many questions are waiting, for a mixed set's line: "6 due · " or nothing. */
+export function dueNote(due: number): string {
+  return due > 0 ? `${due} due · ` : "";
 }
 
 /** A track's card on the interview prep page: what it holds. */
@@ -155,6 +173,7 @@ export function describeTrack(track: TrackProgress): string {
 /** A track's progress, one line per kind of practice it has. */
 export function progressLines(track: TrackProgress): string[] {
   const lines = [`${track.right} of ${track.questions} questions right`];
+  if (track.due > 0) lines.push(`${plural(track.due, "question")} due for review`);
   if (track.coding > 0) lines.push(`${track.coding_solved} of ${track.coding} problems solved`);
   if (track.mock_problems > 0) lines.push(`${plural(track.mocks_done, "mock interview")} done`);
   return lines;

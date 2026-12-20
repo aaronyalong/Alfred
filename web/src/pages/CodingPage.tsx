@@ -1,26 +1,32 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import type { Case, CodingDetail } from "../api/client";
-import { useCodingProblem, useSubmitCode } from "../api/hooks";
+import type { Case, CodingDetail, SubmissionOut } from "../api/client";
+import { useCodingProblem, useReviewSubmission, useSubmission, useSubmitCode } from "../api/hooks";
+import { AlfredSays } from "../components/Alfred";
 import { CodeEditor } from "../components/CodeEditor";
 import { SpinnerIcon } from "../components/icons";
 import { ErrorNote, Loading, Pill } from "../components/Status";
 import {
   DIFFICULTY_LABELS,
+  REVIEW_COST,
   type SpeedState,
   blocks,
   call,
+  complexityLine,
   draftKey,
   historyLine,
   inline,
   outcome,
   pyRepr,
+  reviewing,
   speedLine,
+  speedVerdict,
   verdict,
 } from "../coding";
 import { type Report, SPEED_LIMIT_MS, type SpeedReport, runner } from "../coding/runner";
 import { spacePath } from "../paths";
+import { useTitle } from "../title";
 
 type Run =
   | { status: "idle" }
@@ -34,6 +40,7 @@ type Run =
 export function CodingPage() {
   const { problemId = "" } = useParams();
   const problem = useCodingProblem(problemId);
+  useTitle(problem.data && `Coding: ${problem.data.title}`);
   // Start loading Python while the statement is read. A failure shows on the first run.
   useEffect(() => void runner.load().catch(() => undefined), []);
 
@@ -51,6 +58,9 @@ function Workspace({ problem }: { problem: CodingDetail }) {
     run.status === "loading" ||
     run.status === "running" ||
     (run.status === "done" && run.speed === "running");
+
+  // The submission a review is about: the one just made, else the last one on record.
+  const latest = submit.data ?? problem.history[0];
 
   function edit(next: string) {
     setCode(next);
@@ -215,6 +225,9 @@ function Workspace({ problem }: { problem: CodingDetail }) {
           </div>
           <ErrorNote error={submit.error} />
           <RunView run={run} problem={problem} />
+          {latest && !busy && !submit.isPending && (
+            <ReviewPanel key={latest.id} problemId={problem.id} submission={latest} />
+          )}
         </div>
       </div>
     </div>
@@ -389,6 +402,88 @@ function SpeedView({ speed, note }: { speed: SpeedReport | "running"; note: stri
           </dd>
         </dl>
       )}
+    </div>
+  );
+}
+
+/** Alfred's review of the latest submission: asked for with a button, since it is a model
+ * call, then shown here and kept with the submission. */
+function ReviewPanel({ problemId, submission }: { problemId: string; submission: SubmissionOut }) {
+  const ask = useReviewSubmission(problemId);
+  // Watched from the moment a review exists: the submission in hand may be the copy from
+  // before it was asked for.
+  const polled = useSubmission(submission.review_status || ask.data ? submission.id : null);
+  const current = polled.data ?? ask.data ?? submission;
+  const review = current.review;
+
+  if (!current.review_status || current.review_status === "failed") {
+    return (
+      <div className="card card-pad stack-tight review">
+        <div className="row">
+          <p className="small review-offer">
+            Want a second pair of eyes? I'll read your last submission for complexity, edge cases
+            and style.
+          </p>
+          <button
+            type="button"
+            className="button button-small"
+            disabled={ask.isPending}
+            onClick={() => ask.mutate(submission.id)}
+          >
+            {current.review_status === "failed" ? "Try the review again" : "Review my code"}
+          </button>
+        </div>
+        <span className="small muted">API credit: {REVIEW_COST} a review</span>
+        {current.review_error && (
+          <p className="error" role="alert">
+            {current.review_error}
+          </p>
+        )}
+        <ErrorNote error={ask.error} />
+      </div>
+    );
+  }
+  if (reviewing(current) || !review) {
+    return (
+      <p className="small muted thinking" role="status">
+        <SpinnerIcon /> Reading your code…
+      </p>
+    );
+  }
+  return (
+    <section className="card card-pad stack-tight review" aria-label="Alfred's review">
+      <AlfredSays>
+        <p className="alfred-line" role="status">
+          {review.summary}
+        </p>
+      </AlfredSays>
+      <div className="chips">
+        <span className="chip mono">{complexityLine(review)}</span>
+        <Pill tone={review.optimal ? "good" : "wait"}>{speedVerdict(review)}</Pill>
+      </div>
+      <ReviewList title="What works" points={review.went_well} />
+      <ReviewList title="What to change" points={review.to_improve} />
+      {review.notes.map((note) => (
+        <p key={note} className="small muted">
+          {note}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+function ReviewList({ title, points }: { title: string; points: string[] }) {
+  if (points.length === 0) return null;
+  return (
+    <div>
+      <span className="eyebrow">{title}</span>
+      <ul className="review-points">
+        {points.map((point) => (
+          <li key={point}>
+            <Inline text={point} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

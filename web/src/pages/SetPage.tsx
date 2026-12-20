@@ -7,8 +7,10 @@ import { scoreRemark } from "../alfred";
 import { newSetPath, spacePath } from "../paths";
 import { InterviewRound } from "./InterviewRound";
 import { AlfredCore, AlfredSays } from "../components/Alfred";
+import { AskAlfred } from "../components/AskAlfred";
 import { CheckIcon, CrossIcon, FlagIcon, PendingIcon, SpinnerIcon } from "../components/icons";
 import { ErrorNote, Loading } from "../components/Status";
+import { useTitle } from "../title";
 import {
   BLOOM_LABELS,
   correctOption,
@@ -26,6 +28,7 @@ import {
 export function SetPage() {
   const { setId = "" } = useParams();
   const set = usePracticeSet(setId);
+  useTitle(set.data && `${set.data.name} · ${set.data.space_name}`);
 
   if (!set.data) return <Loading error={set.error} />;
   if (isPending(set.data)) return <Generating set={set.data} />;
@@ -107,6 +110,8 @@ function Quiz({ set, questions }: { set: SetDetail; questions: Question[] }) {
 
   return (
     <div className="reading stack-tight">
+      {/* The page's name, for screen readers: on screen it is the line above the progress bar. */}
+      <h1 className="visually-hidden">{set.name}</h1>
       <div className="quiz-top">
         <div className="row small muted mono">
           <span>
@@ -170,6 +175,7 @@ function Quiz({ set, questions }: { set: SetDetail; questions: Question[] }) {
               <span className="eyebrow">Where I found it · {describeSource(question.source)}</span>
               <blockquote>“{question.source.quote}”</blockquote>
             </div>
+            <AskAlfred key={question.id} questionId={question.id} />
             <div className="row">
               <FlagButton setId={set.id} question={question} />
               <button

@@ -45,6 +45,7 @@ export function InterviewRound({ set }: { set: SetDetail }) {
 
   return (
     <div className="reading stack-tight">
+      <h1 className="visually-hidden">{set.name}</h1>
       <div className="quiz-top">
         <div className="row small muted mono">
           <span>

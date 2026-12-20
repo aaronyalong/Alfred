@@ -20,6 +20,7 @@ const space: SpaceDetail = {
   coding: [],
   strengths: [],
   documents: [],
+  review: { questions: 0, answered: 0, due: 0 },
 };
 
 const page: DocumentOut = {

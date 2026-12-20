@@ -5,6 +5,7 @@ import {
   dayStart,
   describeStrength,
   describeTrack,
+  dueNote,
   headline,
   pulse,
   progressLines,
@@ -13,6 +14,7 @@ import {
   shortLabel,
   sideSteps,
   startLine,
+  startsMix,
   weekDays,
   totals,
 } from "./today";
@@ -37,6 +39,7 @@ const track: TrackProgress = {
   questions: 56,
   answered: 20,
   right: 15,
+  due: 0,
   coding: 10,
   coding_solved: 3,
   mock_problems: 0,
@@ -124,7 +127,7 @@ test("a step says what it costs", () => {
 test("progress in words and in bar widths", () => {
   expect(shares(15, 20, 60)).toEqual({ right: 25, wrong: (5 / 60) * 100 });
   expect(shares(0, 0, 0)).toEqual({ right: 0, wrong: 0 });
-  const strength = { document_id: "d1", questions: 9, answered: 0, right: 0 };
+  const strength = { document_id: "d1", questions: 9, answered: 0, right: 0, due: 0 };
   expect(describeStrength(strength)).toBeNull();
   expect(describeStrength({ ...strength, answered: 7, right: 5 })).toBe(
     "5 of 9 right · 2 to win back",
@@ -137,4 +140,28 @@ test("progress in words and in bar widths", () => {
     "15 of 56 questions right",
     "1 mock interview done",
   ]);
+});
+
+test("what is due for review is counted apart from what was missed", () => {
+  const strength = { document_id: "d1", questions: 9, answered: 7, right: 5, due: 2 };
+  expect(describeStrength(strength)).toBe("5 of 9 right · 2 to win back");
+  expect(describeStrength({ ...strength, due: 5 })).toBe(
+    "5 of 9 right · 2 to win back · 3 due again",
+  );
+  expect(describeStrength({ ...strength, right: 7, due: 1 })).toBe("7 of 9 right · 1 due again");
+
+  expect(dueNote(0)).toBe("");
+  expect(dueNote(6)).toBe("6 due · ");
+  expect(progressLines({ ...track, due: 4 })).toContain("4 questions due for review");
+});
+
+test("a course's review is a mixed set under another name", () => {
+  const course = step({ kind: "course", title: "Review Cloud Computing" });
+  expect(startsMix(course)).toBe(true);
+  expect(startsMix(step({}))).toBe(true);
+  expect(startsMix(step({ kind: "coding" }))).toBe(false);
+  expect(shortLabel(course)).toBe("Review the course");
+  // Like the other question steps, it leaves the side cards to the coding and the mock.
+  const steps = [course, step({ kind: "coding" }), step({ kind: "mock" })];
+  expect(sideSteps(steps).map((s) => s.kind)).toEqual(["coding", "mock"]);
 });

@@ -51,6 +51,7 @@ const track: SpaceDetail = {
   mock_interviews: [],
   coding: [],
   strengths: [],
+  review: { questions: 18, answered: 9, due: 2 },
   documents: [notes("d1", "Retrieval-augmented generation"), notes("d2", "Evals")],
   sets: [
     { ...bank("b1", "d1", "Retrieval-augmented generation"), last_score: { correct: 7, total: 9 } },
@@ -150,7 +151,7 @@ test("a mixed set draws on every topic, for free, whichever source is chosen", a
   renderTrack();
 
   expect(
-    await screen.findByText("10 questions · missed ones come back first · free"),
+    await screen.findByText("2 due · 10 questions · due ones come back first · free"),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Start a mixed set" }));
 

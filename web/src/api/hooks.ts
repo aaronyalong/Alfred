@@ -6,6 +6,8 @@ import { api, unwrap } from "./client";
 import { isBusy } from "../mock";
 import { dayStart } from "../today";
 import type {
+  AskOut,
+  FullReport,
   Given,
   ImportIn,
   SetDetail,
@@ -26,6 +28,10 @@ const keys = {
   response: (id: string) => ["responses", id] as const,
   mock: (id: string) => ["mock-interviews", id] as const,
   coding: (id: string) => ["coding", id] as const,
+  submission: (id: string) => ["submissions", id] as const,
+  asks: (questionId: string) => ["asks", questionId] as const,
+  fullInterviews: ["full-interviews"] as const,
+  fullInterview: (id: string) => ["full-interviews", id] as const,
   today: ["today"] as const,
 };
 
@@ -368,5 +374,131 @@ export function useToday() {
     queryKey: keys.today,
     queryFn: async () =>
       unwrap(await api.GET("/api/today", { params: { query: { since: dayStart() } } })),
+  });
+}
+
+// --- Alfred's review of submitted code -----------------------------------------------------
+
+function isWaiting(status: string | null | undefined): boolean {
+  return status === "queued" || status === "working";
+}
+
+/** A submission with its review, polled while Alfred is reading the code. */
+export function useSubmission(id: string | null) {
+  return useQuery({
+    queryKey: keys.submission(id ?? ""),
+    enabled: id !== null,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/coding/submissions/{submission_id}", {
+          params: { path: { submission_id: id ?? "" } },
+        }),
+      ),
+    refetchInterval: (query) => (isWaiting(query.state.data?.review_status) ? POLL_MS : false),
+  });
+}
+
+/** Asks for the review. It is one model call, so it happens only when asked for. */
+export function useReviewSubmission(problemId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.POST("/api/coding/submissions/{submission_id}/review", {
+          params: { path: { submission_id: id } },
+        }),
+      ),
+    onSuccess: (submission) => {
+      client.setQueryData(keys.submission(submission.id), submission);
+      return client.invalidateQueries({ queryKey: keys.coding(problemId) });
+    },
+  });
+}
+
+// --- Ask Alfred -----------------------------------------------------------------------------
+
+/** What was asked about a question, with the answers; polled while one is being written. */
+export function useAsks(questionId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.asks(questionId),
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/questions/{question_id}/asks", {
+          params: { path: { question_id: questionId } },
+        }),
+      ),
+    refetchInterval: (query) =>
+      query.state.data?.some((ask) => isWaiting(ask.status)) ? POLL_MS : false,
+  });
+}
+
+export function useAskAlfred(questionId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (text: string) =>
+      unwrap(
+        await api.POST("/api/questions/{question_id}/asks", {
+          params: { path: { question_id: questionId } },
+          body: { text },
+        }),
+      ),
+    onSuccess: (ask) =>
+      client.setQueryData<AskOut[]>(keys.asks(questionId), (asks) => [...(asks ?? []), ask]),
+  });
+}
+
+// --- Full interviews -------------------------------------------------------------------------
+
+/** The latest full interviews, newest first. Polled while a report waits on a scorecard or
+ * on feedback. */
+export function useFullInterviews() {
+  return useQuery({
+    queryKey: keys.fullInterviews,
+    queryFn: async () => unwrap(await api.GET("/api/full-interviews")),
+    refetchInterval: (query) => (query.state.data?.some((r) => r.pending) ? POLL_MS : false),
+  });
+}
+
+export function useFullInterview(id: string) {
+  return useQuery({
+    queryKey: keys.fullInterview(id),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/full-interviews/{interview_id}", {
+          params: { path: { interview_id: id } },
+        }),
+      ),
+    refetchInterval: (query) => (query.state.data?.pending ? POLL_MS : false),
+  });
+}
+
+function useKeepReport() {
+  const client = useQueryClient();
+  return (report: FullReport) => {
+    client.setQueryData(keys.fullInterview(report.id), report);
+    return client.invalidateQueries({ queryKey: keys.fullInterviews, exact: true });
+  };
+}
+
+export function useStartFullInterview() {
+  const keep = useKeepReport();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/api/full-interviews")),
+    onSuccess: keep,
+  });
+}
+
+/** Ends the part under way: the next one starts, or the interview is over. */
+export function useNextPart() {
+  const keep = useKeepReport();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.POST("/api/full-interviews/{interview_id}/next", {
+          params: { path: { interview_id: id } },
+        }),
+      ),
+    onSuccess: keep,
   });
 }

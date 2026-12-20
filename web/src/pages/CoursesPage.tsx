@@ -7,10 +7,12 @@ import { greeting, homeSuggestion } from "../alfred";
 import { AlfredCore } from "../components/Alfred";
 import { ErrorNote, Loading } from "../components/Status";
 import { plural } from "../quiz";
+import { useTitle } from "../title";
 
 /** Courses: Alfred in the middle, saying what to do next, then the courses. */
 export function CoursesPage() {
   const courses = useSpaces("course");
+  useTitle("Courses");
   const [adding, setAdding] = useState(false);
   const suggestion = courses.data ? homeSuggestion(courses.data) : null;
 

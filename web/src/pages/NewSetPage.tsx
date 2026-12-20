@@ -5,6 +5,7 @@ import type { SetFormat } from "../api/client";
 import { useCreateSet, useSpace } from "../api/hooks";
 import { ErrorNote, Loading } from "../components/Status";
 import { plural } from "../quiz";
+import { useTitle } from "../title";
 
 const FORMATS: { id: SetFormat; label: string; sub: string }[] = [
   { id: "mixed", label: "Mixed", sub: "Both kinds" },
@@ -18,6 +19,7 @@ const MAX = 50; // the API's limit
 export function NewSetPage() {
   const { courseId = "" } = useParams();
   const course = useSpace(courseId);
+  useTitle(course.data && `New practice set · ${course.data.name}`);
   const create = useCreateSet(courseId);
   const navigate = useNavigate();
   // Documents are chosen by default; this holds the ones the student unticked.

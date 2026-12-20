@@ -10,11 +10,13 @@ import { SetList } from "../components/Sets";
 import { ROUND_QUESTIONS } from "../interview";
 import { ErrorNote, Loading, Pill } from "../components/Status";
 import { plural } from "../quiz";
+import { useTitle } from "../title";
 
 /** "About you": what Alfred knows about the user, read from their own site, code and resume.
  * There is one such space; it is created with the first import. */
 export function AboutYouPage() {
   const spaces = useSpaces("personal");
+  useTitle("About you");
   if (!spaces.data) return <Loading error={spaces.error} />;
   const space = spaces.data[0];
   return space ? <AboutYou spaceId={space.id} /> : <Intro />;

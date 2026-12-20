@@ -4,12 +4,14 @@ import { useToday } from "../api/hooks";
 import { AlfredSays } from "../components/Alfred";
 import { Meter } from "../components/Meter";
 import { Loading } from "../components/Status";
+import { useTitle } from "../title";
 import { describeTrack, progressLines } from "../today";
 
 /** Interview prep: the built-in tracks with what each holds and how far along it is, and the
  * way to "About you". */
 export function DrillsPage() {
   const today = useToday();
+  useTitle("Interview prep");
 
   return (
     <div className="stack">
@@ -49,6 +51,13 @@ export function DrillsPage() {
               </span>
             </Link>
           ))}
+          <Link to="/interview" className="card course-card">
+            <span className="stack-tight">
+              <span className="course-name">Full interview</span>
+              <span className="course-meta">Coding, system design and About you, on a clock</span>
+            </span>
+            <span className="course-meta">About an hour, with one report at the end</span>
+          </Link>
           <Link to="/about-you" className="card course-card">
             <span className="stack-tight">
               <span className="course-name">About you</span>

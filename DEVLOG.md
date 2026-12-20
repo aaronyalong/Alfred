@@ -4,6 +4,73 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-19: Code review, Ask Alfred, spaced repetition and a full interview
+
+Four features and a clean-up pass, in one batch. Everything here was tested with fake model
+replies. **The two new prompts (code review, Ask Alfred) have not run on the real API yet**,
+so their costs below are estimates and their quality is unknown.
+
+**Review of submitted code.** A "Review my code" button under the last submission. One call
+on the feedback model (Haiku, medium effort) reads the problem, the reference solution and
+the candidate's code, and returns the code's time and space complexity, whether it is as fast
+as the reference, and up to three things that work and three to change.
+- The prompt asks for a direction, not the fix, and never to paste the reference: the page
+  already has a "Reference solution" toggle, and a review that hands over the answer teaches
+  less than one that says where to look.
+- One guard in code: a submission that was stopped by the time limit is never called "as
+  fast as the reference", whatever the model says.
+- Nothing is sent until the button is pressed. Estimated cost: under 1¢ a review.
+
+**Ask Alfred.** After answering a quiz question, "Ask Alfred about this" opens a box for the
+student's own question ("why isn't B right?"). The answer comes from the document the
+question was written from, which is sent as a cached block, with up to four earlier
+exchanges on the same question.
+- The answer cites a page and a quote, and the quote goes through the same check as a
+  question's source. If the words aren't on that page, the source is dropped and a note
+  says so, instead of showing a citation that can't be trusted.
+- One question at a time, 1,000 characters at most. Estimated cost: under 1¢ a question.
+
+**Spaced repetition, from the answer history.** No new table: a question's schedule is worked
+out from its answers each time.
+- A question answered right comes back after 1, 3, 7, 16, 35 and then 75 days, one step for
+  each separate day it was answered right in a row. A wrong answer makes it due at once and
+  starts the steps again.
+- A mixed set now takes due questions first (missed ones, then right ones whose wait is
+  over), then new questions, then the ones due soonest. Before this it was "missed first,
+  then the right ones from longest ago", which brought a question back the next day however
+  well it was known.
+- The plan follows: a mixed set is suggested when something is due, and says what ("2 you
+  missed and 4 that are due again"); with nothing due it offers a refresher and says when
+  the next question comes back. About you answers come back after 1 day (needs work),
+  3 days (solid) or 30 days (strong), and a course joins the plan only when its questions
+  are due. Course pages got a "Start a review" button.
+- **Not done:** flashcards and FSRS. Fixed, growing waits are simple to explain and to test.
+  FSRS fits waits to each person's own forgetting, which needs far more answers than exist.
+
+**Full interview.** `/interview` starts three parts back to back: a coding problem (25 min),
+a system design interview (25 min) and the latest About you round (15 min).
+- Each part happens on its usual page. A bar under the header shows the part, its clock and
+  "Finish this part". Running over is recorded, not stopped.
+- The interview stores only its parts and when each started and ended. The report is worked
+  out by rules from what was done inside each part's window: coding is strong if solved in
+  time, solid if solved late, needs work otherwise; design takes the scorecard's rating;
+  About you takes the ratings of the answers given. The weakest part gets a line on what to
+  do next. No extra model call, so the report costs nothing beyond its parts (about 2¢).
+- A part with nothing to ask (no About you round yet) is left out.
+
+**Phone width and accessibility.** Every page was opened in headless Chrome at 1360 and
+390 px and scanned with axe-core (WCAG 2 A and AA, plus best practices).
+- Fixed: the coding page was 44 px wider than a phone screen (a grid column that wouldn't
+  shrink below its longest line of code); the upload field had no label; quiz pages had no
+  top-level heading; the scorecard skipped a heading level; breadcrumb and other small links
+  were under the 24 px minimum tap height.
+- Left: axe flags the code editor's scroll area as unreachable by keyboard. It is reachable
+  (Tab lands in the editor and the caret scrolls it), so that is a false positive.
+- Every page now sets the tab's title, and the favicon sits on its own dark tile so it reads
+  the same on light and dark tabs.
+
+---
+
 ## 2026-12-18: Follow-ups on the real API: prompt rewritten, medium effort, cost measured
 
 The follow-up prompt ran on Haiku for the first time, on five questions about my own projects

@@ -1,13 +1,16 @@
-import type { CodingSummary } from "./api/client";
+import type { CodeReview, CodingSummary, SubmissionOut } from "./api/client";
 import {
   blocks,
   byPattern,
   call,
+  complexityLine,
   describeProblem,
   inline,
   outcome,
   pyRepr,
+  reviewing,
   speedLine,
+  speedVerdict,
   verdict,
 } from "./coding";
 
@@ -124,4 +127,34 @@ test("the speed test is one more check on a submission", () => {
   expect(speedLine(stopped)).toBe("Stopped after 5 seconds.");
   expect(speedLine(raised)).toBe("Your code raised an error.");
   expect(speedLine(off)).toBe("Finished, with the wrong answer.");
+});
+
+test("a review says how fast the code is, and whether a review is on its way", () => {
+  const review: CodeReview = {
+    summary: "Correct and clear.",
+    time: "O(n²)",
+    space: "O(1)",
+    optimal: false,
+    went_well: [],
+    to_improve: [],
+    notes: [],
+  };
+  expect(complexityLine(review)).toBe("O(n²) time · O(1) space");
+  expect(speedVerdict(review)).toBe("Slower than the reference");
+  expect(speedVerdict({ ...review, optimal: true })).toBe("As fast as the reference");
+
+  const submission: SubmissionOut = {
+    id: "s1",
+    outcome: "passed",
+    passed: 3,
+    total: 3,
+    review_status: null,
+    review: null,
+    review_error: null,
+    created_at: "2026-12-19T10:00:00Z",
+  };
+  expect(reviewing(submission)).toBe(false);
+  expect(reviewing({ ...submission, review_status: "queued" })).toBe(true);
+  expect(reviewing({ ...submission, review_status: "working" })).toBe(true);
+  expect(reviewing({ ...submission, review_status: "ready", review })).toBe(false);
 });

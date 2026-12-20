@@ -137,3 +137,79 @@ test("a failed set shows the reason and a way to try again", async () => {
     "/courses/c1/new",
   );
 });
+
+test("Alfred answers a question about a question, from the material, only when asked", async () => {
+  const user = userEvent.setup();
+  const asked = {
+    id: "k1",
+    question_id: "q1",
+    text: "Why not WordPiece?",
+    status: "queued",
+    error: null,
+    answer: null,
+    source: null,
+    notes: [],
+    created_at: "2026-12-19T10:00:00Z",
+  };
+  let sent: unknown;
+  let lists = 0;
+  const calls = serve({
+    "GET /api/sets/s1": () => practiceSet,
+    "GET /api/questions/q1/asks": () => {
+      lists += 1;
+      if (lists === 1) return [];
+      return [
+        {
+          ...asked,
+          status: "ready",
+          answer: "The slide names Byte-Pair Encoding; WordPiece is BERT's.",
+          source: {
+            document_name: "Lecture 01.pdf",
+            unit: "page",
+            page: 8,
+            quote: "BERT uses WordPiece",
+          },
+          notes: ["Check this against your notes."],
+        },
+      ];
+    },
+    "POST /api/questions/q1/asks": async (request) => {
+      sent = await request.json();
+      return asked;
+    },
+  });
+  renderSetPage();
+
+  // Nothing to ask until the question is answered, and nothing is fetched until it's opened.
+  expect(await screen.findByText("Question 1 of 2")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Ask Alfred about this" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /WordPiece/ }));
+  expect(calls.filter((c) => c.includes("asks"))).toEqual([]);
+
+  await user.click(screen.getByRole("button", { name: "Ask Alfred about this" }));
+  const box = screen.getByRole("region", { name: "Ask Alfred" });
+  const input = within(box).getByLabelText("Ask Alfred about this question");
+  expect(input).toHaveFocus();
+  expect(within(box).getByRole("button", { name: "Ask" })).toBeDisabled();
+  expect(within(box).getByText(/API credit: under 1¢ a question/)).toBeInTheDocument();
+
+  await user.type(input, "Why not WordPiece?{Enter}");
+  expect(await within(box).findByText("Looking it up in your material…")).toBeInTheDocument();
+  expect(sent).toEqual({ text: "Why not WordPiece?" });
+  expect(input).toHaveValue("");
+  // One at a time: the next question waits for this answer.
+  await user.type(input, "And GPT?");
+  expect(within(box).getByRole("button", { name: "Ask" })).toBeDisabled();
+
+  expect(
+    await within(box).findByText(
+      "The slide names Byte-Pair Encoding; WordPiece is BERT's.",
+      {},
+      { timeout: 4000 },
+    ),
+  ).toBeInTheDocument();
+  expect(within(box).getByText("Where I found it · Lecture 01.pdf, page 8")).toBeInTheDocument();
+  expect(within(box).getByText("“BERT uses WordPiece”")).toBeInTheDocument();
+  expect(within(box).getByText("Check this against your notes.")).toBeInTheDocument();
+  expect(within(box).getByRole("button", { name: "Ask" })).toBeEnabled();
+}, 15000);

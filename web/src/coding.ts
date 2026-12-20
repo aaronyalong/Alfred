@@ -1,5 +1,5 @@
 // Coding problems: how they're shown, and what a run's report means.
-import type { Case, CodingSummary, Outcome, SubmissionOut } from "./api/client";
+import type { Case, CodeReview, CodingSummary, Outcome, SubmissionOut } from "./api/client";
 import { type Report, SPEED_LIMIT_MS, type SpeedReport } from "./coding/runner";
 
 export const DIFFICULTY_LABELS = { easy: "Easy", medium: "Medium", hard: "Hard" } as const;
@@ -175,4 +175,23 @@ export function historyLine(submission: SubmissionOut): string {
 
 export function draftKey(problemId: string): string {
   return `alfred.code.${problemId}`;
+}
+
+// --- Alfred's review ------------------------------------------------------------------------
+
+/** What a review costs on Haiku: the problem, the code and a short answer. */
+export const REVIEW_COST = "under 1¢";
+
+/** The review's first line: the code's complexity, and how it compares. */
+export function complexityLine(review: CodeReview): string {
+  return `${review.time} time · ${review.space} space`;
+}
+
+export function speedVerdict(review: CodeReview): string {
+  return review.optimal ? "As fast as the reference" : "Slower than the reference";
+}
+
+/** Whether a submission's review is being written. */
+export function reviewing(submission: SubmissionOut): boolean {
+  return submission.review_status === "queued" || submission.review_status === "working";
 }

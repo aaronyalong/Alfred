@@ -22,7 +22,8 @@ import {
 } from "../drills";
 import { MOCK_COST, STAGES, describeMock } from "../mock";
 import { plural } from "../quiz";
-import { describeStrength } from "../today";
+import { useTitle } from "../title";
+import { describeStrength, dueNote } from "../today";
 
 const SOURCE_KEY = "alfred.questionSource";
 
@@ -46,6 +47,7 @@ export function TrackPage() {
   const track = useSpace(trackId);
   const [source, setSource] = useQuestionSource();
   const [reading, setReading] = useState<string | null>(null);
+  useTitle(track.data?.name);
 
   if (!track.data) return <Loading error={track.error} />;
   const rows = topicRows(track.data);
@@ -70,7 +72,7 @@ export function TrackPage() {
         <p className="alfred-line">{trackLine(track.data, source)}</p>
       </AlfredSays>
 
-      <MixLine trackId={trackId} />
+      <MixLine trackId={trackId} due={track.data.review.due} />
 
       <fieldset className="field">
         <legend>Questions from</legend>
@@ -246,7 +248,7 @@ function MockSection({
 }
 
 /** One set from every topic: what was missed comes back first. Free, whichever source is on. */
-function MixLine({ trackId }: { trackId: string }) {
+function MixLine({ trackId, due }: { trackId: string; due: number }) {
   const create = useCreateMix(trackId);
   const navigate = useNavigate();
 
@@ -256,7 +258,8 @@ function MixLine({ trackId }: { trackId: string }) {
         <div className="list-main">
           <span className="list-title">All topics, mixed</span>
           <span className="small muted mono">
-            {MIX_QUESTIONS} questions · missed ones come back first · free
+            {dueNote(due)}
+            {MIX_QUESTIONS} questions · due ones come back first · free
           </span>
           <ErrorNote error={create.error} />
         </div>
