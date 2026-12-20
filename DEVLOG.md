@@ -4,6 +4,57 @@ Decisions, experiments and results, newest first. Negative results are recorded 
 
 ---
 
+## 2026-12-20: A full interview on the real API, end to end
+
+One whole interview, through the app's own API and worker, on Haiku. It ran in a second copy
+of the app with its own empty database, so my real history was not touched, and the copy was
+deleted afterwards. I played the candidate.
+
+**What happened.**
+- *Coding (a sliding-window problem, medium).* A first submission with a real bug failed 6 of
+  9 checks. The review, asked for through the app this time, found the bug, named the line and
+  an input that breaks it, and stopped short of the fix. The corrected code passed. Report:
+  "Solved in 1 minute, on submission 2", strong.
+- *System design (an assistant over company documents).* Twelve answers through all seven
+  stages. I dodged one deep-dive question on purpose and kept the trade-offs thin. The
+  scorecard rated both of those stages needs work, said which question I had not answered,
+  and came out solid overall. It arrived 20 seconds after the part ended, and the report
+  showed "Your scorecard is being written" until then.
+- *About you (5 questions about my own projects).* I answered three: a complete answer got no
+  follow-up and a strong rating; a middling one got two follow-ups; a thin one with a dodged
+  second reply got needs work.
+- The clock, moving between parts, the report filling in and the "weakest part" line all
+  worked without a change.
+
+**Cost, measured:** 1.1¢ for the whole interview: 0.43¢ for the design interview and its
+scorecard, 0.57¢ for three About you answers with follow-ups, 0.07¢ for the code review.
+With all five questions answered it would be about 1.5¢, so "about 2¢" in the app holds.
+An interviewer's reply took 2 to 4 seconds, a follow-up 3 to 4, feedback 5 to 12.
+
+**Two rules changed because of the run.**
+- **Skipped questions.** The About you part was rated strong on "3 of 5 answered: 2 strong,
+  1 needs work", with 13 of its 15 minutes unused. The rating was the middle one of the
+  answers given, so questions left out cost nothing. Now a question left out counts as needs
+  work when the part is ended with time still on its clock, and the report says so. Running
+  out of time is not counted that way. The same interview now reads needs work for that part.
+- **An interview started by mistake.** Starting a second interview closed the first, which
+  then sat in the list as "Coding: needs work" after eleven seconds and no code. Now an
+  interview that is still on its first part with nothing done in it is dropped when the next
+  one starts. One that was gone through to the end with nothing done stays, and needs work.
+
+**Seen and left as they are:**
+- The design interviewer once said I had "mentioned feedback earlier", which I had not, and
+  it still opens most replies with a verdict ("Good questions to ask", "checks out").
+- The scorecard asked me to "name hybrid keyword and vector retrieval explicitly" when I had
+  said the search ran both.
+- One About you answer was rated strong although its last key point only came out after a
+  follow-up that pointed towards it: the known weakness from 2026-12-18. The same exchange
+  was rated solid in that earlier run, so the feedback varies by one step between runs.
+- All three need more than one transcript to judge, which is what the hand-scored evals on
+  the roadmap are for.
+
+---
+
 ## 2026-12-20: Code review and Ask Alfred on the real API
 
 Both prompts ran on Haiku for the first time. Nothing went through the app's database: the
@@ -60,8 +111,8 @@ one with a syntax error.
 
 **Not measured:** Ask Alfred on a full lecture (10 to 20 thousand tokens). By the price list
 the first question would cost about 0.2¢ and later ones within five minutes about 0.02¢.
-Also not tested: reviews of the linked-list and tree problems, and the full interview end
-to end on the real API.
+Also not tested: reviews of the linked-list and tree problems. (The full interview ran end
+to end later the same day: the entry above.)
 
 ---
 

@@ -111,7 +111,8 @@ class Report(_Frozen):
 
 
 def start(session: Session, at: datetime) -> FullInterview:
-    """A new full interview, its first part started. One already under way is closed."""
+    """A new full interview, its first part started. One already under way is closed, or
+    dropped when nothing was done in it: started by mistake, it has nothing to report."""
     parts = _plan(session)
     if not parts:
         raise FullInterviewError(
@@ -120,7 +121,10 @@ def start(session: Session, at: datetime) -> FullInterview:
     for old in session.scalars(
         select(FullInterview).where(FullInterview.status == SessionStatus.UNDER_WAY)
     ):
-        _close(old, at)
+        if _untouched(session, old, at):
+            _drop(session, old)
+        else:
+            _close(old, at)
     record = FullInterview(parts=[])
     session.add(record)
     _save(record, [_begin(session, parts[0], at), *parts[1:]])
@@ -278,6 +282,24 @@ def _close(record: FullInterview, at: datetime) -> None:
     _save(record, parts)
 
 
+def _untouched(session: Session, record: FullInterview, at: datetime) -> bool:
+    """Still on its first part, with nothing submitted, said or answered in it."""
+    parts = _parts(record)
+    if _current(parts) != 0:
+        return False
+    first = _result(session, parts[0], at)
+    return first.rating is None and not first.pending and not first.lines
+
+
+def _drop(session: Session, record: FullInterview) -> None:
+    first = _parts(record)[0]
+    # The design interview made for it holds only the interviewer's opening line.
+    mock = session.get(MockInterview, first.target_id) if first.kind is PartKind.DESIGN else None
+    if mock is not None:
+        session.delete(mock)
+    session.delete(record)
+
+
 def _parts(record: FullInterview) -> list[Part]:
     return [Part.model_validate(part) for part in record.parts]
 
@@ -416,6 +438,14 @@ def _behavioral_result(session: Session, part: Part, start: datetime, until: dat
         lines.append("Feedback is still being written.")
     if not ratings:
         return None, bool(waiting), lines
+    # A question left out counts against the round only when the part was ended with time
+    # still on its clock: running out of time is not the same as skipping.
+    skipped = total - len(latest)
+    early = part.ended_at is not None and until - start < timedelta(minutes=part.minutes)
+    if skipped > 0 and early:
+        left = "1 question was" if skipped == 1 else f"{skipped} questions were"
+        lines.append(f"{left} skipped with time left, and counted as needs work.")
+        ratings += [Rating.NEEDS_WORK] * skipped
     # The middle rating, the lower one of two: one strong answer doesn't carry a round.
     ranked = sorted(ratings, key=_RATING_ORDER.index)
     return ranked[(len(ranked) - 1) // 2], bool(waiting), lines
