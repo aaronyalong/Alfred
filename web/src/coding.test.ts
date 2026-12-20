@@ -139,9 +139,11 @@ test("a review says how fast the code is, and whether a review is on its way", (
     to_improve: [],
     notes: [],
   };
-  expect(complexityLine(review)).toBe("O(n²) time · O(1) space");
+  expect(complexityLine(review)).toBe("Time O(n²) · Space O(1)");
   expect(speedVerdict(review)).toBe("Slower than the reference");
   expect(speedVerdict({ ...review, optimal: true })).toBe("As fast as the reference");
+  // A fast approach with a bug in it isn't as good as the reference yet.
+  expect(speedVerdict({ ...review, optimal: true }, false)).toBe("Fast enough once it works");
 
   const submission: SubmissionOut = {
     id: "s1",

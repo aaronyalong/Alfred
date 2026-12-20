@@ -336,7 +336,7 @@ test("a review is written only when asked for, then shown with what to change", 
 
   const review = await screen.findByRole("region", { name: "Alfred's review" }, { timeout: 4000 });
   expect(within(review).getByText("Correct, but it checks every pair.")).toBeInTheDocument();
-  expect(within(review).getByText("O(n²) time · O(1) space")).toBeInTheDocument();
+  expect(within(review).getByText("Time O(n²) · Space O(1)")).toBeInTheDocument();
   expect(within(review).getByText("Slower than the reference")).toBeInTheDocument();
   expect(within(review).getByText("Clear names.")).toBeInTheDocument();
   expect(within(review).getByText("prices", { selector: "code" })).toBeInTheDocument();

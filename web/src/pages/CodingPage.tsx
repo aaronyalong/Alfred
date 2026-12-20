@@ -459,7 +459,9 @@ function ReviewPanel({ problemId, submission }: { problemId: string; submission:
       </AlfredSays>
       <div className="chips">
         <span className="chip mono">{complexityLine(review)}</span>
-        <Pill tone={review.optimal ? "good" : "wait"}>{speedVerdict(review)}</Pill>
+        <Pill tone={review.optimal ? "good" : "wait"}>
+          {speedVerdict(review, current.outcome === "passed")}
+        </Pill>
       </div>
       <ReviewList title="What works" points={review.went_well} />
       <ReviewList title="What to change" points={review.to_improve} />

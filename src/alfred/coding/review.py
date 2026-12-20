@@ -28,17 +28,25 @@ against the tests: you don't need to guess whether it works.
 
 Write to the candidate as "you":
 - summary: one or two sentences on the approach they took and how it did.
-- time and space: the complexity of their code, not the reference's, in big-O with the \
-variable named in a few words, such as "O(n log n), n = number of tickets".
+- time and space: the big-O of their code, not the reference's, and what the variable is \
+in a word or two: "O(n log n), n = tickets". Only that: no reasons, and not the words \
+"time" or "space", which the page adds.
 - optimal: true when their approach is as fast as the reference or faster, in big-O terms.
 - went_well: up to 3 specific things in their code that are good, naming the line or the \
 name you mean. Leave out filler: if only one thing stands out, give one.
 - to_improve: up to 3 specific changes, the most important first: an input their code \
 handles wrongly, a slower step than needed, a name or structure that hides what the code \
-does. Work through the code before you call something a bug, and don't invent problems: \
-clean code that passed gets a short list, or an empty one.
-- If the code failed, say what kind of input breaks it and where in their code to look. \
-Give the direction, not the fix: they should still solve it themselves.
+does. Work through the code before you call something a bug, and judge it on inputs the \
+problem allows, not ones it rules out. Don't pad: one real point is better than three, \
+and clean code that passed gets a short list or an empty one.
+- When the result says it did not pass everything (a wrong answer, or stopped for running \
+too long), they will try the problem again, and working out the fix is the practice. So \
+say what kind of input breaks it or which step is too slow, and where in their code that \
+is, then stop. Do not name the data structure, technique or changed line that fixes it, \
+and do not describe how the reference does it. "The check on line 3 rescans everything \
+before it each time: what would let you answer it in one step?" is the level to aim for. \
+The reference is one click away on their page if they want it.
+- When every test passed, you may name a faster or cleaner technique outright.
 - Never paste the reference solution or a rewritten version of theirs. One short line of \
 code to show an idiom is fine.
 - Plain text, no Markdown. Put code names in backticks.

@@ -184,11 +184,14 @@ export const REVIEW_COST = "under 1¢";
 
 /** The review's first line: the code's complexity, and how it compares. */
 export function complexityLine(review: CodeReview): string {
-  return `${review.time} time · ${review.space} space`;
+  return `Time ${review.time} · Space ${review.space}`;
 }
 
-export function speedVerdict(review: CodeReview): string {
-  return review.optimal ? "As fast as the reference" : "Slower than the reference";
+/** How the approach compares with the reference. Code that didn't pass can still be on a
+ * fast enough approach, and is told so without calling it as good as the reference. */
+export function speedVerdict(review: CodeReview, passed = true): string {
+  if (!review.optimal) return "Slower than the reference";
+  return passed ? "As fast as the reference" : "Fast enough once it works";
 }
 
 /** Whether a submission's review is being written. */
