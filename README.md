@@ -1,12 +1,12 @@
 # Alfred
 
-Alfred is a study and interview-prep assistant that runs on your own machine.
+Alfred is a study and interview-prep application that runs on your own machine.
 
 ![Alfred's home page: today's plan in the center, with progress, activity and weak spots around it](docs/home.png)
 
-**From your own course material.** Upload lecture slides, PDFs, Word documents or scanned
-handouts, and Alfred writes practice sets: multiple-choice and true/false quizzes, each with an
-answer key, an explanation, a difficulty level and the exact page and quote it came from.
+**From your own course material.** Upload lecture slides, PDFs or Word documents, and Alfred
+writes practice sets: multiple-choice and true/false quizzes, each with an answer key, an
+explanation, a difficulty level and the exact page and quote it came from.
 
 **For interviews.**
 
@@ -24,11 +24,10 @@ right. The home page turns that into a short plan for the day.
 ## How it works
 
 ```
-upload ─▶ ingest ─▶ topic map ─▶ generate ─▶ check ─▶ verify ─▶ quiz ─▶ track mistakes
-          (PDF,      (per         (schema-     (code:     (LLM:
-          PPTX,      document)    validated    quotes,    answers
-          DOCX,                   JSON)        options)   independently)
-          OCR)
+upload ─▶ ingest ─▶ topic map ─▶ generate ─▶ check ─▶ quiz ─▶ track mistakes
+          (PDF,      (per         (schema-     (code:
+          PPTX,      document)    validated    quotes,
+          DOCX)                   JSON)        options)
 ```
 
 1. **Ingest:** every file format is normalized into the same page-anchored document structure,
@@ -39,8 +38,10 @@ upload ─▶ ingest ─▶ topic map ─▶ generate ─▶ check ─▶ verify
    from free text.
 4. **Check:** deterministic code verifies that each cited quote actually appears on the cited page
    and that options are well-formed.
-5. **Verify:** a second model call answers each question from the cited page alone; questions
-   whose answer key it cannot confirm are regenerated.
+
+Planned, not built yet: a verify step, where a second model call answers each question from the
+cited page alone and questions whose answer key it cannot confirm are regenerated. Scanned
+files (OCR) are not read yet either.
 
 ## Tech stack
 
